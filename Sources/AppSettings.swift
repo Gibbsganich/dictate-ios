@@ -42,6 +42,23 @@ final class AppSettings {
     Klammer zu => )
     """
 
+    static let DefaultVocabulary = """
+    Verwaltungsgericht, Verwaltungsgerichtshof, Oberverwaltungsgericht, Bundesverwaltungsgericht, Bundesverfassungsgericht, \
+    Normenkontrollantrag, Bebauungsplan, Flächennutzungsplan, Baugenehmigung, Planfeststellungsbeschluss, \
+    Widerspruchsbescheid, Anfechtungsklage, Verpflichtungsklage, einstweiliger Rechtsschutz, aufschiebende Wirkung, \
+    Antragstellerin, Antragsgegnerin, Beigeladene, Prozessbevollmächtigte, Vergabekammer, \
+    VwGO, VwVfG, BauGB, BauNVO, BImSchG, UVPG, GWB, GG, \
+    § 47 Abs. 1 Nr. 1 VwGO, § 80 Abs. 5 VwGO, Art. 14 Abs. 1 GG, Rn., Az., i. V. m., gem., ggf.
+    """
+
+    /// Zerlegt die Fachbegriffe (durch Komma, Semikolon oder Zeilenumbruch getrennt) für die Apple-Erkennung.
+    static func VocabularyTerms(_ Source: String) -> [String] {
+        Source
+            .components(separatedBy: CharacterSet(charactersIn: ",;\n"))
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
     @ObservationIgnored private let Store = UserDefaults.standard
 
     var Engine: SpeechEngineKind { didSet { Store.set(Engine.rawValue, forKey: "Engine") } }
@@ -56,6 +73,8 @@ final class AppSettings {
     var NextcloudUser: String { didSet { Store.set(NextcloudUser, forKey: "NextcloudUser") } }
     var NextcloudPassword: String { didSet { KeychainStore.Save(NextcloudPassword, Key: "NextcloudPassword") } }
     var SilenceSeconds: Double { didSet { Store.set(SilenceSeconds, forKey: "SilenceSeconds") } }
+    var ContinuousRecognition: Bool { didSet { Store.set(ContinuousRecognition, forKey: "ContinuousRecognition") } }
+    var Vocabulary: String { didSet { Store.set(Vocabulary, forKey: "Vocabulary") } }
     var ClearAfterUpload: Bool { didSet { Store.set(ClearAfterUpload, forKey: "ClearAfterUpload") } }
 
     init() {
@@ -72,6 +91,8 @@ final class AppSettings {
         NextcloudUser = Defaults.string(forKey: "NextcloudUser") ?? ""
         NextcloudPassword = KeychainStore.Load("NextcloudPassword")
         SilenceSeconds = Defaults.object(forKey: "SilenceSeconds") as? Double ?? 0.8
+        ContinuousRecognition = Defaults.object(forKey: "ContinuousRecognition") as? Bool ?? true
+        Vocabulary = Defaults.string(forKey: "Vocabulary") ?? AppSettings.DefaultVocabulary
         ClearAfterUpload = Defaults.bool(forKey: "ClearAfterUpload")
     }
 }

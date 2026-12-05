@@ -8,6 +8,7 @@ struct ContentView: View {
     @Environment(\.openURL) private var OpenUrl
 
     @State private var Recorder = LiveRecorder()
+    @State private var AppleLive: AppleLiveTranscriber?
     @State private var Transcription = TranscriptionService()
 
     @State private var TranscriptText: String = UserDefaults.standard.string(forKey: "Draft") ?? ""
@@ -183,22 +184,68 @@ struct ContentView: View {
     private func ToggleRecording() {
         EditorFocused = false
         if Recorder.IsRecording {
-            Recorder.Stop()
-            UIApplication.shared.isIdleTimerDisabled = false
-            if !IsProcessing { StatusText = "Aufnahme beendet" }
+            StopRecording()
         } else {
-            Recorder.OnSegment = { Samples in HandleSegment(Samples) }
-            Task {
-                do {
-                    try await Recorder.Start(SilenceSeconds: Prefs.SilenceSeconds)
-                    StatusText = "Aufnahme läuft – der Text erscheint nach jeder Sprechpause"
-                    UIApplication.shared.isIdleTimerDisabled = true
-                    if Prefs.Engine == .Whisper { Task { try? await Transcription.PrepareWhisper() } }
-                } catch {
-                    ErrorMessage = error.localizedDescription
-                }
-            }
+            Task { await StartRecording() }
         }
+    }
+
+    private func StartRecording() async {
+        let Continuous = Prefs.ContinuousRecognition
+        let UseAppleLive = Continuous && Prefs.Engine == .Apple
+        do {
+            if UseAppleLive {
+                // Apple: Audio wird fortlaufend an die Erkennung gestreamt
+                StatusText = "Spracherkennung wird vorbereitet …"
+                let Live = AppleLiveTranscriber()
+                Live.OnText = { Raw in HandleLiveText(Raw) }
+                Live.OnError = { Message in ErrorMessage = "Erkennung: \(Message)" }
+                try await Live.Start(LanguageCode: Prefs.LanguageCode, Vocabulary: AppSettings.VocabularyTerms(Prefs.Vocabulary))
+                AppleLive = Live
+                Recorder.SetSampleHandler { Samples in Live.Append(Samples) }
+                Recorder.OnSegment = nil
+            } else {
+                // Whisper (Abschnitte nach Sprechpausen) oder Erkennung erst nach Aufnahmeende
+                Recorder.SetSampleHandler(nil)
+                Recorder.OnSegment = { Samples in HandleSegment(Samples) }
+                if Prefs.Engine == .Whisper { Task { try? await Transcription.PrepareWhisper() } }
+            }
+            try await Recorder.Start(SilenceSeconds: Prefs.SilenceSeconds, SplitOnPauses: Continuous && !UseAppleLive)
+            UIApplication.shared.isIdleTimerDisabled = true
+            StatusText = Continuous
+                ? "Aufnahme läuft – der Text erscheint fortlaufend"
+                : "Aufnahme läuft – der Text erscheint nach dem Beenden"
+        } catch {
+            if let Live = AppleLive {
+                AppleLive = nil
+                await Live.Finish()
+            }
+            StatusText = "Bereit"
+            ErrorMessage = error.localizedDescription
+        }
+    }
+
+    private func StopRecording() {
+        Recorder.Stop()
+        Recorder.SetSampleHandler(nil)
+        UIApplication.shared.isIdleTimerDisabled = false
+        if let Live = AppleLive {
+            AppleLive = nil
+            StatusText = "Letzte Wörter werden erkannt …"
+            Task {
+                await Live.Finish()
+                StatusText = "Fertig"
+            }
+        } else if !IsProcessing {
+            StatusText = Prefs.ContinuousRecognition ? "Aufnahme beendet" : "Text wird erkannt …"
+        }
+    }
+
+    /// Fertiger Text aus der Apple-Live-Erkennung.
+    private func HandleLiveText(_ Raw: String) {
+        Transcription.LastRawText = Raw
+        let Result = TextReplacer.Apply(Raw, Rules: TextReplacer.Parse(Prefs.Replacements))
+        if !Result.trimmingCharacters(in: .whitespaces).isEmpty { InsertTranscript(Result) }
     }
 
     /// Ein Sprachabschnitt ist fertig: sichern und zur Erkennung einreihen.
@@ -227,7 +274,8 @@ struct ContentView: View {
             let StartTime = Date()
             do {
                 let Raw = try await Transcription.Transcribe(
-                    Url: Url, Engine: Prefs.Engine, LanguageCode: Prefs.LanguageCode, Prompt: PromptContext()
+                    Url: Url, Engine: Prefs.Engine, LanguageCode: Prefs.LanguageCode,
+                    Vocabulary: Prefs.Vocabulary, Prompt: PromptContext()
                 )
                 let Result = TextReplacer.Apply(Raw, Rules: TextReplacer.Parse(Prefs.Replacements))
                 if !Result.trimmingCharacters(in: .whitespaces).isEmpty { InsertTranscript(Result) }

@@ -22,15 +22,32 @@ struct SettingsView: View {
                     if Prefs.Engine == .Whisper {
                         WhisperModelRow
                     }
-                    Stepper(value: $Prefs.SilenceSeconds, in: 0.4...3.0, step: 0.1) {
-                        LabeledContent("Sprechpause", value: String(format: "%.1f s", Prefs.SilenceSeconds))
+                    Toggle("Fortlaufende Erkennung", isOn: $Prefs.ContinuousRecognition)
+                    if Prefs.ContinuousRecognition && Prefs.Engine == .Whisper {
+                        Stepper(value: $Prefs.SilenceSeconds, in: 0.4...3.0, step: 0.1) {
+                            LabeledContent("Sprechpause", value: String(format: "%.1f s", Prefs.SilenceSeconds))
+                        }
                     }
                 } header: {
                     Text("Spracherkennung")
                 } footer: {
                     Text(Prefs.Engine == .Apple
-                         ? "In iOS eingebaut, sehr schnell. Das Sprachmodell lädt iOS beim ersten Diktat selbst. Nach jeder Sprechpause erscheint der erkannte Text."
-                         : "Höchste Genauigkeit. Das Modell (ca. 630 MB) wird einmalig heruntergeladen; die erste Vorbereitung dauert einige Minuten. Nach jeder Sprechpause erscheint der erkannte Text.")
+                         ? "In iOS eingebaut, sehr schnell. Fortlaufend: Der Text erscheint während des Diktats, Apple erkennt Satzgrenzen selbst. Sonst erscheint der Text nach dem Beenden der Aufnahme."
+                         : "Höchste Genauigkeit. Das Modell (ca. 630 MB) wird einmalig heruntergeladen; die erste Vorbereitung dauert einige Minuten. Fortlaufend: Der Text erscheint nach jeder Sprechpause. Sonst nach dem Beenden der Aufnahme.")
+                }
+
+                Section {
+                    TextEditor(text: $Prefs.Vocabulary)
+                        .font(.callout)
+                        .frame(minHeight: 150)
+                        .autocorrectionDisabled()
+                    Button("Standard wiederherstellen") {
+                        Prefs.Vocabulary = AppSettings.DefaultVocabulary
+                    }
+                } header: {
+                    Text("Fachbegriffe")
+                } footer: {
+                    Text("Begriffe, Abkürzungen und Zitierweisen, durch Komma getrennt. Whisper erhält den Text als Prompt und übernimmt Schreibweise und Stil, Apple nutzt die Begriffe als Zusatzvokabular. Kürzer ist oft besser: Whisper berücksichtigt nur etwa die ersten 600 Zeichen.")
                 }
 
                 Section {
