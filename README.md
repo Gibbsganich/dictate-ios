@@ -13,6 +13,12 @@ hochgeladen oder geteilt werden.
 **Fortlaufende Erkennung:** Während der Aufnahme wird nach jeder Sprechpause (einstellbar, Standard 0,8 s)
 der bisherige Abschnitt erkannt und sofort eingefügt. „Erstens“, „zweitens“ … am Zeilenanfang werden zu „1.“, „2.“ …
 
+**Buchstabieren und Zeichen:** „Leerzeichen“/„Leertaste“, „Schrägstrich“ und „Bindestrich“ funktionieren immer.
+Für Aktenzeichen und Namen: „Buchstabieren“ … „Ende Buchstabieren“. Dazwischen wird alles ohne Leerzeichen
+zusammengesetzt; Zahlwörter werden zu Ziffern, die Buchstabiertafel (Anton, Berta … und DIN 5009: Aachen, Berlin …)
+zu Buchstaben, „klein“ schreibt den nächsten Buchstaben klein. Beispiel: „Buchstabieren vier Leerzeichen Konrad
+Leerzeichen eins zwei drei vier Schrägstrich zwei fünf Ende Buchstabieren“ → „4 K 1234/25“.
+
 Die Aufnahme läuft auch bei gesperrtem Bildschirm weiter. Jeder Sprachabschnitt bleibt gespeichert,
 bis er erfolgreich in Text umgewandelt wurde.
 

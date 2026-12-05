@@ -9,6 +9,7 @@ struct ContentView: View {
 
     @State private var Recorder = LiveRecorder()
     @State private var AppleLive: AppleLiveTranscriber?
+    @State private var SpellingActive = false
     @State private var Transcription = TranscriptionService()
 
     @State private var TranscriptText: String = UserDefaults.standard.string(forKey: "Draft") ?? ""
@@ -163,6 +164,9 @@ struct ContentView: View {
     }
 
     private var PanelStatus: String {
+        if SpellingActive {
+            return "Buchstabiermodus aktiv – „Ende Buchstabieren“ beendet ihn"
+        }
         if Prefs.Engine == .Whisper {
             switch Transcription.WhisperState {
             case .Downloading(let Fraction):
@@ -191,6 +195,7 @@ struct ContentView: View {
     }
 
     private func StartRecording() async {
+        SpellingActive = false
         let Continuous = Prefs.ContinuousRecognition
         let UseAppleLive = Continuous && Prefs.Engine == .Apple
         do {
@@ -244,8 +249,20 @@ struct ContentView: View {
     /// Fertiger Text aus der Apple-Live-Erkennung.
     private func HandleLiveText(_ Raw: String) {
         Transcription.LastRawText = Raw
-        let Result = TextReplacer.Apply(Raw, Rules: TextReplacer.Parse(Prefs.Replacements))
-        if !Result.trimmingCharacters(in: .whitespaces).isEmpty { InsertTranscript(Result) }
+        let Prepared = PrepareText(Raw)
+        if !Prepared.Text.trimmingCharacters(in: .whitespaces).isEmpty {
+            InsertTranscript(Prepared.Text, GlueToPrevious: Prepared.Glue)
+        }
+    }
+
+    /// Buchstabiermodus, Zeichenbefehle und Diktierbefehle anwenden.
+    private func PrepareText(_ Raw: String) -> (Text: String, Glue: Bool) {
+        var Active = SpellingActive
+        let Spelled = Spelling.Process(Raw, InSpelling: &Active)
+        SpellingActive = Active
+        let WithCommands = Spelling.ApplyCharacterCommands(Spelled.Text)
+        let Result = TextReplacer.Apply(WithCommands, Rules: TextReplacer.Parse(Prefs.Replacements))
+        return (Result, Spelled.GlueToPrevious)
     }
 
     /// Ein Sprachabschnitt ist fertig: sichern und zur Erkennung einreihen.
@@ -277,8 +294,10 @@ struct ContentView: View {
                     Url: Url, Engine: Prefs.Engine, LanguageCode: Prefs.LanguageCode,
                     Vocabulary: Prefs.Vocabulary, Prompt: PromptContext()
                 )
-                let Result = TextReplacer.Apply(Raw, Rules: TextReplacer.Parse(Prefs.Replacements))
-                if !Result.trimmingCharacters(in: .whitespaces).isEmpty { InsertTranscript(Result) }
+                let Prepared = PrepareText(Raw)
+                if !Prepared.Text.trimmingCharacters(in: .whitespaces).isEmpty {
+                    InsertTranscript(Prepared.Text, GlueToPrevious: Prepared.Glue)
+                }
                 PendingStore.Remove(Url)
                 if !Recorder.IsRecording {
                     StatusText = String(format: "Fertig – letzter Abschnitt erkannt in %.1f s", Date().timeIntervalSince(StartTime))
@@ -306,7 +325,7 @@ struct ContentView: View {
         CursorOffset = TranscriptText.distance(from: TranscriptText.startIndex, to: Range.upperBound)
     }
 
-    private func InsertTranscript(_ NewText: String) {
+    private func InsertTranscript(_ NewText: String, GlueToPrevious: Bool = false) {
         let Current = TranscriptText
         let Offset = min(CursorOffset ?? Current.count, Current.count)
         let Position = Current.index(Current.startIndex, offsetBy: Offset)
@@ -318,7 +337,7 @@ struct ContentView: View {
             || Before.trimmingCharacters(in: CharacterSet(charactersIn: " \t")).hasSuffix("\n")
         let Prepared = TextReplacer.ApplyEnumerations(NewText, AtLineStart: LineStart)
 
-        let SpaceBefore = !Before.isEmpty && !(Before.last?.isWhitespace ?? true) && !(Prepared.first?.isNewline ?? false)
+        let SpaceBefore = !GlueToPrevious && !Before.isEmpty && !(Before.last?.isWhitespace ?? true) && !(Prepared.first?.isNewline ?? false)
         let SpaceAfter = !After.isEmpty && !(After.first?.isWhitespace ?? true) && !(Prepared.last?.isNewline ?? false)
         let Insert = (SpaceBefore ? " " : "") + Prepared + (SpaceAfter ? " " : "")
 

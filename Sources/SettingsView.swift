@@ -72,7 +72,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Diktierbefehle")
                 } footer: {
-                    Text("Eine Regel pro Zeile: gesprochen => Ersatz. \\n steht für einen Zeilenumbruch.")
+                    Text("Eine Regel pro Zeile: gesprochen => Ersatz. \\n steht für einen Zeilenumbruch.\n\nImmer verfügbar: „Leerzeichen“ oder „Leertaste“, „Schrägstrich“, „Bindestrich“. Zum Buchstabieren „Buchstabieren“ sagen, dann Zeichen, Ziffern oder Buchstabiertafel (Anton, Berta … oder Aachen, Berlin …), zum Schluss „Ende Buchstabieren“. „klein“ vor einem Buchstaben schreibt ihn klein.")
                 }
 
                 Section("E-Mail") {
