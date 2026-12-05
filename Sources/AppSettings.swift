@@ -1,0 +1,77 @@
+import Foundation
+import Observation
+
+enum SpeechEngineKind: String, CaseIterable, Identifiable {
+    case Apple
+    case Whisper
+
+    var id: String { rawValue }
+
+    var DisplayName: String {
+        switch self {
+        case .Apple: return "Apple-Spracherkennung"
+        case .Whisper: return "Whisper Large v3 Turbo"
+        }
+    }
+}
+
+enum NextcloudModeKind: String, CaseIterable, Identifiable {
+    case Share
+    case User
+
+    var id: String { rawValue }
+
+    var DisplayName: String {
+        switch self {
+        case .Share: return "Öffentlicher Upload-Link"
+        case .User: return "Benutzerkonto"
+        }
+    }
+}
+
+/// Alle Einstellungen der App. Werden automatisch gespeichert, Passwörter im Schlüsselbund.
+@MainActor
+@Observable
+final class AppSettings {
+    static let DefaultReplacements = """
+    neuer Absatz => \\n\\n
+    neue Zeile => \\n
+    Doppelpunkt => :
+    Semikolon => ;
+    Klammer auf => (
+    Klammer zu => )
+    """
+
+    @ObservationIgnored private let Store = UserDefaults.standard
+
+    var Engine: SpeechEngineKind { didSet { Store.set(Engine.rawValue, forKey: "Engine") } }
+    var LanguageCode: String { didSet { Store.set(LanguageCode, forKey: "LanguageCode") } }
+    var Replacements: String { didSet { Store.set(Replacements, forKey: "Replacements") } }
+    var EmailAddress: String { didSet { Store.set(EmailAddress, forKey: "EmailAddress") } }
+    var EmailSubject: String { didSet { Store.set(EmailSubject, forKey: "EmailSubject") } }
+    var NextcloudMode: NextcloudModeKind { didSet { Store.set(NextcloudMode.rawValue, forKey: "NextcloudMode") } }
+    var ShareLink: String { didSet { Store.set(ShareLink, forKey: "ShareLink") } }
+    var SharePassword: String { didSet { KeychainStore.Save(SharePassword, Key: "SharePassword") } }
+    var NextcloudUrl: String { didSet { Store.set(NextcloudUrl, forKey: "NextcloudUrl") } }
+    var NextcloudUser: String { didSet { Store.set(NextcloudUser, forKey: "NextcloudUser") } }
+    var NextcloudPassword: String { didSet { KeychainStore.Save(NextcloudPassword, Key: "NextcloudPassword") } }
+    var NextcloudFolder: String { didSet { Store.set(NextcloudFolder, forKey: "NextcloudFolder") } }
+    var ClearAfterUpload: Bool { didSet { Store.set(ClearAfterUpload, forKey: "ClearAfterUpload") } }
+
+    init() {
+        let Defaults = UserDefaults.standard
+        Engine = SpeechEngineKind(rawValue: Defaults.string(forKey: "Engine") ?? "") ?? .Apple
+        LanguageCode = Defaults.string(forKey: "LanguageCode") ?? "de"
+        Replacements = Defaults.string(forKey: "Replacements") ?? AppSettings.DefaultReplacements
+        EmailAddress = Defaults.string(forKey: "EmailAddress") ?? ""
+        EmailSubject = Defaults.string(forKey: "EmailSubject") ?? "Diktat"
+        NextcloudMode = NextcloudModeKind(rawValue: Defaults.string(forKey: "NextcloudMode") ?? "") ?? .Share
+        ShareLink = Defaults.string(forKey: "ShareLink") ?? ""
+        SharePassword = KeychainStore.Load("SharePassword")
+        NextcloudUrl = Defaults.string(forKey: "NextcloudUrl") ?? ""
+        NextcloudUser = Defaults.string(forKey: "NextcloudUser") ?? ""
+        NextcloudPassword = KeychainStore.Load("NextcloudPassword")
+        NextcloudFolder = Defaults.string(forKey: "NextcloudFolder") ?? "Diktate"
+        ClearAfterUpload = Defaults.bool(forKey: "ClearAfterUpload")
+    }
+}
