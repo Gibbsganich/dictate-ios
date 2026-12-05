@@ -6,6 +6,7 @@ import Foundation
 enum NextcloudUploader {
     static func Upload(Text Content: String, FileName: String, Prefs: AppSettings) async throws {
         var Request: URLRequest
+        var TargetFolder = ""
 
         switch Prefs.NextcloudMode {
         case .Share:
@@ -22,12 +23,23 @@ enum NextcloudUploader {
             guard !Base.isEmpty, !Prefs.NextcloudUser.isEmpty, !Prefs.NextcloudPassword.isEmpty else {
                 throw AppError.Message("Bitte in den Einstellungen Server, Benutzer und App-Passwort eintragen.")
             }
-            let Folder = Prefs.NextcloudFolder
-                .split(separator: "/")
-                .map { Encode(String($0)) }
-                .joined(separator: "/")
-            let Path = "/remote.php/dav/files/" + Encode(Prefs.NextcloudUser) + "/" + (Folder.isEmpty ? "" : Folder + "/") + Encode(FileName)
-            guard let Url = URL(string: Base + Path) else {
+            let FolderInput = Prefs.NextcloudFolder.trimmingCharacters(in: .whitespaces)
+            let FolderUrl: String
+            if Base.contains("/remote.php/") {
+                // Vollständige WebDAV-Adresse des Zielordners im Feld „Server“
+                FolderUrl = Base
+            } else if FolderInput.lowercased().hasPrefix("http") {
+                // Vollständige WebDAV-Adresse im Feld „Zielordner“
+                FolderUrl = FolderInput.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            } else {
+                let Folder = FolderInput
+                    .split(separator: "/")
+                    .map { Encode(String($0)) }
+                    .joined(separator: "/")
+                FolderUrl = Base + "/remote.php/dav/files/" + Encode(Prefs.NextcloudUser) + (Folder.isEmpty ? "" : "/" + Folder)
+            }
+            TargetFolder = FolderUrl
+            guard let Url = URL(string: FolderUrl + "/" + Encode(FileName)) else {
                 throw AppError.Message("Die Server-Adresse ist ungültig.")
             }
             Request = URLRequest(url: Url)
@@ -55,7 +67,7 @@ enum NextcloudUploader {
         case 401, 403:
             throw AppError.Message("Zugangsdaten abgelehnt oder die Freigabe erlaubt kein Hochladen.")
         case 404, 409:
-            throw AppError.Message("Zielordner nicht gefunden.")
+            throw AppError.Message("Zielordner nicht gefunden:\n\(TargetFolder.isEmpty ? Prefs.ShareLink : TargetFolder)")
         default:
             throw AppError.Message("Der Server meldet Fehler \(Http.statusCode).")
         }

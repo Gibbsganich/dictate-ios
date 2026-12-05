@@ -262,8 +262,8 @@ struct ContentView: View {
         let Before = String(Current[..<Position])
         let After = String(Current[Position...])
 
-        let SpaceBefore = !Before.isEmpty && !(Before.last?.isWhitespace ?? true) && !NewText.hasPrefix("\n")
-        let SpaceAfter = !After.isEmpty && !(After.first?.isWhitespace ?? true)
+        let SpaceBefore = !Before.isEmpty && !(Before.last?.isWhitespace ?? true) && !(NewText.first?.isNewline ?? false)
+        let SpaceAfter = !After.isEmpty && !(After.first?.isWhitespace ?? true) && !(NewText.last?.isNewline ?? false)
         let Insert = (SpaceBefore ? " " : "") + NewText + (SpaceAfter ? " " : "")
 
         TranscriptText = Before + Insert + After

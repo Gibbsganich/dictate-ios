@@ -24,15 +24,23 @@ enum TextReplacer {
         let OpeningCharacters: Set<String> = ["(", "[", "„", "‚", "«"]
 
         for Item in Rules {
-            let Words = NSRegularExpression.escapedPattern(for: Item.From)
-                .replacingOccurrences(of: " ", with: "\\s+")
+            // Wörter ab 4 Buchstaben dürfen eine abweichende Endung haben (z. B. „neue“/„neuer“/„neuen“)
+            let Words = Item.From
+                .split(separator: " ")
+                .map { Part -> String in
+                    let Escaped = NSRegularExpression.escapedPattern(for: String(Part))
+                    guard Part.count >= 4, Part.allSatisfy({ $0.isLetter }) else { return Escaped }
+                    return String(Escaped.dropLast(Part.count >= 5 ? 1 : 0)) + "\\p{L}{0,2}"
+                }
+                .joined(separator: "[\\s-]+")
             let Word = "(?<!\\p{L})" + Words + "(?!\\p{L})"
             var Template = NSRegularExpression.escapedTemplate(for: Item.To)
             let Pattern: String
 
             if Item.To.contains("\n") {
                 // Absatz/Zeile: Leerzeichen und Satzzeichen um den Befehl entfernen
-                Pattern = "[\\s,]*" + Word + "[\\s.,;:!?]*"
+                // Komma davor bleibt stehen (z. B. nach der Anrede „Sehr geehrte Damen und Herren,“)
+                Pattern = "\\s*" + Word + "[\\s.,;:!?]*"
             } else if OpeningCharacters.contains(Item.To) {
                 // öffnende Zeichen: davor ein Leerzeichen, danach keins
                 Pattern = "[\\s,]*" + Word + "[\\s.,]*"
@@ -47,7 +55,8 @@ enum TextReplacer {
             Output = Regex.stringByReplacingMatches(in: Output, range: FullRange, withTemplate: Template)
         }
 
-        return CapitalizeAfterLineBreaks(Output).trimmingCharacters(in: .whitespacesAndNewlines)
+        // Nur Leerzeichen am Rand entfernen – Zeilenumbrüche am Anfang/Ende bleiben erhalten
+        return CapitalizeAfterLineBreaks(Output).trimmingCharacters(in: .whitespaces)
     }
 
     /// Nach einem Zeilenumbruch groß weiterschreiben.

@@ -39,6 +39,16 @@ struct SettingsView: View {
                     Button("Standard wiederherstellen") {
                         Prefs.Replacements = AppSettings.DefaultReplacements
                     }
+                    if !Transcription.LastRawText.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Zuletzt erkannt (ohne Ersetzungen):")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(Transcription.LastRawText.replacingOccurrences(of: "\n", with: "⏎\n"))
+                                .font(.caption)
+                                .textSelection(.enabled)
+                        }
+                    }
                 } header: {
                     Text("Diktierbefehle")
                 } footer: {
@@ -66,7 +76,7 @@ struct SettingsView: View {
                             .autocorrectionDisabled()
                         SecureField("Passwort der Freigabe (falls gesetzt)", text: $Prefs.SharePassword)
                     } else {
-                        TextField("Server, z. B. https://cloud.kanzlei.de", text: $Prefs.NextcloudUrl)
+                        TextField("Server oder WebDAV-Adresse des Ordners", text: $Prefs.NextcloudUrl)
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -84,7 +94,7 @@ struct SettingsView: View {
                 } footer: {
                     Text(Prefs.NextcloudMode == .Share
                          ? "Ordner in Nextcloud per Link freigeben mit der Berechtigung „Dateiablage (nur Hochladen)“."
-                         : "App-Passwort unter Nextcloud → Persönliche Einstellungen → Sicherheit erzeugen. Der Zielordner muss existieren.")
+                         : "Entweder Server (https://cloud.kanzlei.de) plus Zielordner – oder die vollständige WebDAV-Adresse des Ordners (…/remote.php/dav/files/Name/Ordner), dann bleibt der Zielordner leer. Benutzername und App-Passwort sind immer nötig.")
                 }
 
                 Section {

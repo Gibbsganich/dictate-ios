@@ -21,6 +21,8 @@ final class TranscriptionService {
     private static let FolderKey = "WhisperModelFolder"
 
     private(set) var WhisperState: ModelStateKind = .NotLoaded
+    /// Unveränderter Text der letzten Erkennung (zur Kontrolle der Diktierbefehle)
+    var LastRawText = ""
     @ObservationIgnored private var WhisperPipe: WhisperKit?
     @ObservationIgnored private var WhisperTask: Task<Void, Error>?
 
@@ -32,6 +34,12 @@ final class TranscriptionService {
     // MARK: Erkennung
 
     func Transcribe(Url: URL, Engine: SpeechEngineKind, LanguageCode: String) async throws -> String {
+        let Raw = try await TranscribeRaw(Url: Url, Engine: Engine, LanguageCode: LanguageCode)
+        LastRawText = Raw
+        return Raw
+    }
+
+    private func TranscribeRaw(Url: URL, Engine: SpeechEngineKind, LanguageCode: String) async throws -> String {
         switch Engine {
         case .Apple:
             return try await AppleSpeech.Transcribe(Url: Url, LanguageCode: LanguageCode)
@@ -146,6 +154,6 @@ enum AppleSpeech {
 
         var Output = try await Collector.value
         while Output.contains("  ") { Output = Output.replacingOccurrences(of: "  ", with: " ") }
-        return Output.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Output.trimmingCharacters(in: .whitespaces)
     }
 }
