@@ -33,29 +33,37 @@ final class TranscriptionService {
 
     // MARK: Erkennung
 
-    func Transcribe(Url: URL, Engine: SpeechEngineKind, LanguageCode: String) async throws -> String {
-        let Raw = try await TranscribeRaw(Url: Url, Engine: Engine, LanguageCode: LanguageCode)
+    /// Prompt: der zuletzt geschriebene Text, damit Whisper Schreibweisen und Satzzusammenhang fortführt.
+    func Transcribe(Url: URL, Engine: SpeechEngineKind, LanguageCode: String, Prompt: String = "") async throws -> String {
+        let Raw = try await TranscribeRaw(Url: Url, Engine: Engine, LanguageCode: LanguageCode, Prompt: Prompt)
         LastRawText = Raw
         return Raw
     }
 
-    private func TranscribeRaw(Url: URL, Engine: SpeechEngineKind, LanguageCode: String) async throws -> String {
+    private func TranscribeRaw(Url: URL, Engine: SpeechEngineKind, LanguageCode: String, Prompt: String) async throws -> String {
         switch Engine {
         case .Apple:
             return try await AppleSpeech.Transcribe(Url: Url, LanguageCode: LanguageCode)
         case .Whisper:
             try await PrepareWhisper()
             guard let WhisperPipe else { throw AppError.Message("Das Whisper-Modell ist nicht geladen.") }
+            var PromptTokens: [Int]?
+            if let Tokenizer = WhisperPipe.tokenizer, !Prompt.isEmpty {
+                let Tokens = Tokenizer.encode(text: " " + Prompt)
+                    .filter { $0 < Tokenizer.specialTokens.specialTokenBegin }
+                PromptTokens = Array(Tokens.suffix(120))
+            }
             let Options = DecodingOptions(
                 task: .transcribe,
                 language: LanguageCode,
                 temperatureFallbackCount: 3,
                 skipSpecialTokens: true,
                 withoutTimestamps: true,
+                promptTokens: PromptTokens,
                 chunkingStrategy: .vad
             )
             let Results = try await WhisperPipe.transcribe(audioPath: Url.path, decodeOptions: Options)
-            return Self.Clean(Results.map { $0.text }.joined(separator: " "))
+            return Self.RemoveHallucinations(Self.Clean(Results.map { $0.text }.joined(separator: " ")))
         }
     }
 
@@ -105,6 +113,13 @@ final class TranscriptionService {
             WhisperState = .Failed(error.localizedDescription)
             throw error
         }
+    }
+
+    /// Whisper erfindet bei Geräuschen gelegentlich typische Untertitel-Sätze – diese werden verworfen.
+    private static func RemoveHallucinations(_ Value: String) -> String {
+        let Lower = Value.lowercased()
+        let Markers = ["untertitel", "amara.org", "copyright", "www.", "für funk"]
+        return Markers.contains(where: { Lower.contains($0) }) ? "" : Value
     }
 
     private static func Clean(_ Value: String) -> String {

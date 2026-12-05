@@ -19,28 +19,15 @@ enum NextcloudUploader {
             Request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
 
         case .User:
-            let Base = Prefs.NextcloudUrl.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            guard !Base.isEmpty, !Prefs.NextcloudUser.isEmpty, !Prefs.NextcloudPassword.isEmpty else {
-                throw AppError.Message("Bitte in den Einstellungen Server, Benutzer und App-Passwort eintragen.")
-            }
-            let FolderInput = Prefs.NextcloudFolder.trimmingCharacters(in: .whitespaces)
-            let FolderUrl: String
-            if Base.contains("/remote.php/") {
-                // Vollständige WebDAV-Adresse des Zielordners im Feld „Server“
-                FolderUrl = Base
-            } else if FolderInput.lowercased().hasPrefix("http") {
-                // Vollständige WebDAV-Adresse im Feld „Zielordner“
-                FolderUrl = FolderInput.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            } else {
-                let Folder = FolderInput
-                    .split(separator: "/")
-                    .map { Encode(String($0)) }
-                    .joined(separator: "/")
-                FolderUrl = Base + "/remote.php/dav/files/" + Encode(Prefs.NextcloudUser) + (Folder.isEmpty ? "" : "/" + Folder)
+            // Feld „Server“ enthält immer die vollständige WebDAV-Adresse des Zielordners,
+            // z. B. https://cloud.kanzlei.de/remote.php/dav/files/Name/Ordner
+            let FolderUrl = Prefs.NextcloudUrl.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            guard !FolderUrl.isEmpty, !Prefs.NextcloudUser.isEmpty, !Prefs.NextcloudPassword.isEmpty else {
+                throw AppError.Message("Bitte in den Einstellungen die Ordner-Adresse, den Benutzer und das App-Passwort eintragen.")
             }
             TargetFolder = FolderUrl
-            guard let Url = URL(string: FolderUrl + "/" + Encode(FileName)) else {
-                throw AppError.Message("Die Server-Adresse ist ungültig.")
+            guard FolderUrl.lowercased().hasPrefix("http"), let Url = URL(string: FolderUrl + "/" + Encode(FileName)) else {
+                throw AppError.Message("Die Ordner-Adresse ist ungültig. Sie muss mit https:// beginnen.")
             }
             Request = URLRequest(url: Url)
             Request.setValue(BasicAuth(Prefs.NextcloudUser, Prefs.NextcloudPassword), forHTTPHeaderField: "Authorization")

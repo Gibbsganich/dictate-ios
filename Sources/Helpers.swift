@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Security
 
@@ -49,14 +50,39 @@ enum PendingStore {
         return Url
     }
 
-    static func NewRecordingUrl() -> URL {
-        Folder.appending(path: "Diktat_\(Formatting.Stamp()).m4a")
+    private static var Counter = 0
+
+    /// Speichert einen Sprachabschnitt (16 kHz, mono) als WAV-Datei, bis er erkannt wurde.
+    static func SaveSegment(_ Samples: [Float]) throws -> URL {
+        Counter += 1
+        let Url = Folder.appending(path: "Abschnitt_\(Formatting.Stamp())_\(String(format: "%04d", Counter)).wav")
+        let FileSettings: [String: Any] = [
+            AVFormatIDKey: Int(kAudioFormatLinearPCM),
+            AVSampleRateKey: 16000,
+            AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false
+        ]
+        do {
+            let File = try AVAudioFile(forWriting: Url, settings: FileSettings, commonFormat: .pcmFormatFloat32, interleaved: false)
+            guard let Buffer = AVAudioPCMBuffer(pcmFormat: File.processingFormat, frameCapacity: AVAudioFrameCount(Samples.count)),
+                  let Channel = Buffer.floatChannelData?[0] else {
+                throw AppError.Message("Audiopuffer konnte nicht angelegt werden.")
+            }
+            Buffer.frameLength = AVAudioFrameCount(Samples.count)
+            Samples.withUnsafeBufferPointer { Source in
+                Channel.update(from: Source.baseAddress!, count: Samples.count)
+            }
+            try File.write(from: Buffer)
+        }
+        return Url
     }
 
     static func All() -> [URL] {
         let Files = (try? FileManager.default.contentsOfDirectory(at: Folder, includingPropertiesForKeys: nil)) ?? []
         return Files
-            .filter { $0.pathExtension == "m4a" }
+            .filter { ["wav", "m4a"].contains($0.pathExtension.lowercased()) }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 

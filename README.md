@@ -8,10 +8,13 @@ hochgeladen oder geteilt werden.
 
 - **Oben:** Symbolleiste – E-Mail, Nextcloud, Teilen, Kopieren, Löschen, Einstellungen
 - **Mitte:** Textfeld; neuer Text wird an der Cursorposition eingefügt
-- **Unten:** Aufnahmeknopf, Pause, Zeit- und Pegelanzeige, Status
+- **Unten:** Aufnahmeknopf, Aufnahmedauer, Pegelanzeige, Status
 
-Die Aufnahme läuft auch bei gesperrtem Bildschirm weiter. Jede Aufnahme bleibt gespeichert,
-bis sie erfolgreich in Text umgewandelt wurde.
+**Fortlaufende Erkennung:** Während der Aufnahme wird nach jeder Sprechpause (einstellbar, Standard 0,8 s)
+der bisherige Abschnitt erkannt und sofort eingefügt. „Erstens“, „zweitens“ … am Zeilenanfang werden zu „1.“, „2.“ …
+
+Die Aufnahme läuft auch bei gesperrtem Bildschirm weiter. Jeder Sprachabschnitt bleibt gespeichert,
+bis er erfolgreich in Text umgewandelt wurde.
 
 ## App bauen
 

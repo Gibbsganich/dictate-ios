@@ -22,12 +22,15 @@ struct SettingsView: View {
                     if Prefs.Engine == .Whisper {
                         WhisperModelRow
                     }
+                    Stepper(value: $Prefs.SilenceSeconds, in: 0.4...3.0, step: 0.1) {
+                        LabeledContent("Sprechpause", value: String(format: "%.1f s", Prefs.SilenceSeconds))
+                    }
                 } header: {
                     Text("Spracherkennung")
                 } footer: {
                     Text(Prefs.Engine == .Apple
-                         ? "In iOS eingebaut, sehr schnell. Das Sprachmodell lädt iOS beim ersten Diktat selbst."
-                         : "Höchste Genauigkeit. Das Modell (ca. 630 MB) wird einmalig heruntergeladen; die erste Vorbereitung dauert einige Minuten.")
+                         ? "In iOS eingebaut, sehr schnell. Das Sprachmodell lädt iOS beim ersten Diktat selbst. Nach jeder Sprechpause erscheint der erkannte Text."
+                         : "Höchste Genauigkeit. Das Modell (ca. 630 MB) wird einmalig heruntergeladen; die erste Vorbereitung dauert einige Minuten. Nach jeder Sprechpause erscheint der erkannte Text.")
                 }
 
                 Section {
@@ -76,7 +79,7 @@ struct SettingsView: View {
                             .autocorrectionDisabled()
                         SecureField("Passwort der Freigabe (falls gesetzt)", text: $Prefs.SharePassword)
                     } else {
-                        TextField("Server oder WebDAV-Adresse des Ordners", text: $Prefs.NextcloudUrl)
+                        TextField("Ordner-Adresse (WebDAV)", text: $Prefs.NextcloudUrl, axis: .vertical)
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -84,9 +87,6 @@ struct SettingsView: View {
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                         SecureField("App-Passwort", text: $Prefs.NextcloudPassword)
-                        TextField("Zielordner", text: $Prefs.NextcloudFolder)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
                     }
                     Toggle("Text nach Upload löschen", isOn: $Prefs.ClearAfterUpload)
                 } header: {
@@ -94,7 +94,7 @@ struct SettingsView: View {
                 } footer: {
                     Text(Prefs.NextcloudMode == .Share
                          ? "Ordner in Nextcloud per Link freigeben mit der Berechtigung „Dateiablage (nur Hochladen)“."
-                         : "Entweder Server (https://cloud.kanzlei.de) plus Zielordner – oder die vollständige WebDAV-Adresse des Ordners (…/remote.php/dav/files/Name/Ordner), dann bleibt der Zielordner leer. Benutzername und App-Passwort sind immer nötig.")
+                         : "Vollständige WebDAV-Adresse des Zielordners, z. B. https://cloud.kanzlei.de/remote.php/dav/files/Name/Ordner. App-Passwort unter Nextcloud → Persönliche Einstellungen → Sicherheit erzeugen.")
                 }
 
                 Section {

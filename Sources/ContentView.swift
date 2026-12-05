@@ -7,7 +7,7 @@ struct ContentView: View {
     @Environment(AppSettings.self) private var Prefs
     @Environment(\.openURL) private var OpenUrl
 
-    @State private var Recorder = RecorderService()
+    @State private var Recorder = LiveRecorder()
     @State private var Transcription = TranscriptionService()
 
     @State private var TranscriptText: String = UserDefaults.standard.string(forKey: "Draft") ?? ""
@@ -134,39 +134,28 @@ struct ContentView: View {
     // MARK: Unterer Bereich – Aufnahme
 
     private var RecorderPanel: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 0) {
+            RecordButton(IsRecording: Recorder.IsRecording, Action: ToggleRecording)
+                .padding(.top, 14)
+
+            Text(Formatting.Clock(Recorder.Elapsed))
+                .font(.system(size: 26, weight: .regular, design: .rounded))
+                .monospacedDigit()
+                .padding(.top, 14)
+
+            LevelMeter(Level: Recorder.Level)
+                .frame(width: 180, height: 5)
+                .padding(.top, 12)
+
             Text(PanelStatus)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
-                .frame(minHeight: 32)
-
-            Text(Formatting.Clock(Recorder.Elapsed))
-                .font(.system(size: 28, weight: .regular, design: .rounded))
-                .monospacedDigit()
-
-            LevelMeter(Level: Recorder.Level)
-                .frame(width: 180, height: 5)
-
-            HStack(spacing: 36) {
-                Button(action: Recorder.TogglePause) {
-                    Image(systemName: Recorder.Phase == .Paused ? "play.fill" : "pause.fill")
-                        .font(.title2)
-                        .frame(width: 56, height: 56)
-                        .background(Circle().stroke(Color.secondary.opacity(0.4), lineWidth: 2))
-                }
-                .accessibilityLabel(Recorder.Phase == .Paused ? "Fortsetzen" : "Pause")
-                .opacity(Recorder.Phase == .Idle ? 0 : 1)
-                .disabled(Recorder.Phase == .Idle)
-
-                RecordButton(Phase: Recorder.Phase, Action: ToggleRecording)
-
-                Color.clear.frame(width: 56, height: 56)
-            }
-            .padding(.bottom, 4)
+                .frame(minHeight: 34)
+                .padding(.top, 10)
+                .padding(.bottom, 6)
         }
-        .padding(.top, 10)
         .padding(.horizontal)
         .frame(maxWidth: .infinity)
         .background(.bar)
@@ -183,8 +172,8 @@ struct ContentView: View {
                 break
             }
         }
-        if Queue.count > 0 && IsProcessing {
-            return "\(StatusText) (weitere: \(Queue.count))"
+        if IsProcessing && !Recorder.IsRecording && Queue.count > 0 {
+            return "Text wird erkannt … (noch \(Queue.count + 1) Abschnitte)"
         }
         return StatusText
     }
@@ -193,26 +182,32 @@ struct ContentView: View {
 
     private func ToggleRecording() {
         EditorFocused = false
-        if Recorder.Phase == .Idle {
+        if Recorder.IsRecording {
+            Recorder.Stop()
+            UIApplication.shared.isIdleTimerDisabled = false
+            if !IsProcessing { StatusText = "Aufnahme beendet" }
+        } else {
+            Recorder.OnSegment = { Samples in HandleSegment(Samples) }
             Task {
                 do {
-                    try await Recorder.Start()
-                    StatusText = "Aufnahme läuft …"
+                    try await Recorder.Start(SilenceSeconds: Prefs.SilenceSeconds)
+                    StatusText = "Aufnahme läuft – der Text erscheint nach jeder Sprechpause"
                     UIApplication.shared.isIdleTimerDisabled = true
+                    if Prefs.Engine == .Whisper { Task { try? await Transcription.PrepareWhisper() } }
                 } catch {
                     ErrorMessage = error.localizedDescription
                 }
             }
-        } else {
-            UIApplication.shared.isIdleTimerDisabled = false
-            if let Url = Recorder.Stop() {
-                if Recorder.Elapsed < 0.5 {
-                    PendingStore.Remove(Url)
-                    StatusText = "Aufnahme zu kurz"
-                } else {
-                    Enqueue(Url)
-                }
-            }
+        }
+    }
+
+    /// Ein Sprachabschnitt ist fertig: sichern und zur Erkennung einreihen.
+    private func HandleSegment(_ Samples: [Float]) {
+        do {
+            let Url = try PendingStore.SaveSegment(Samples)
+            Enqueue(Url)
+        } catch {
+            ErrorMessage = "Abschnitt konnte nicht gespeichert werden: \(error.localizedDescription)"
         }
     }
 
@@ -228,23 +223,31 @@ struct ContentView: View {
         IsProcessing = true
         while !Queue.isEmpty {
             let Url = Queue.removeFirst()
-            StatusText = "Text wird erkannt …"
+            if !Recorder.IsRecording { StatusText = "Text wird erkannt …" }
             let StartTime = Date()
             do {
-                let Raw = try await Transcription.Transcribe(Url: Url, Engine: Prefs.Engine, LanguageCode: Prefs.LanguageCode)
+                let Raw = try await Transcription.Transcribe(
+                    Url: Url, Engine: Prefs.Engine, LanguageCode: Prefs.LanguageCode, Prompt: PromptContext()
+                )
                 let Result = TextReplacer.Apply(Raw, Rules: TextReplacer.Parse(Prefs.Replacements))
-                if !Result.isEmpty { InsertTranscript(Result) }
+                if !Result.trimmingCharacters(in: .whitespaces).isEmpty { InsertTranscript(Result) }
                 PendingStore.Remove(Url)
-                let Seconds = Date().timeIntervalSince(StartTime)
-                StatusText = Result.isEmpty
-                    ? "Kein Text erkannt"
-                    : String(format: "Fertig – erkannt in %.1f s", Seconds)
+                if !Recorder.IsRecording {
+                    StatusText = String(format: "Fertig – letzter Abschnitt erkannt in %.1f s", Date().timeIntervalSince(StartTime))
+                }
             } catch {
-                StatusText = "Fehler – die Aufnahme bleibt gespeichert"
+                StatusText = "Fehler – der Abschnitt bleibt gespeichert"
                 ErrorMessage = "Erkennung fehlgeschlagen: \(error.localizedDescription)\n\nDie Aufnahme wird beim nächsten Start erneut angeboten."
             }
         }
         IsProcessing = false
+    }
+
+    /// Text vor der Einfügeposition als Kontext für Whisper.
+    private func PromptContext() -> String {
+        let Offset = min(CursorOffset ?? TranscriptText.count, TranscriptText.count)
+        let Before = TranscriptText.prefix(Offset)
+        return String(Before.suffix(300))
     }
 
     // MARK: Text einfügen (an der Cursorposition oder am Ende)
@@ -262,9 +265,14 @@ struct ContentView: View {
         let Before = String(Current[..<Position])
         let After = String(Current[Position...])
 
-        let SpaceBefore = !Before.isEmpty && !(Before.last?.isWhitespace ?? true) && !(NewText.first?.isNewline ?? false)
-        let SpaceAfter = !After.isEmpty && !(After.first?.isWhitespace ?? true) && !(NewText.last?.isNewline ?? false)
-        let Insert = (SpaceBefore ? " " : "") + NewText + (SpaceAfter ? " " : "")
+        // „erstens“, „zweitens“ … am Zeilenanfang → „1.“, „2.“ …
+        let LineStart = Before.trimmingCharacters(in: CharacterSet(charactersIn: " \t")).isEmpty
+            || Before.trimmingCharacters(in: CharacterSet(charactersIn: " \t")).hasSuffix("\n")
+        let Prepared = TextReplacer.ApplyEnumerations(NewText, AtLineStart: LineStart)
+
+        let SpaceBefore = !Before.isEmpty && !(Before.last?.isWhitespace ?? true) && !(Prepared.first?.isNewline ?? false)
+        let SpaceAfter = !After.isEmpty && !(After.first?.isWhitespace ?? true) && !(Prepared.last?.isNewline ?? false)
+        let Insert = (SpaceBefore ? " " : "") + Prepared + (SpaceAfter ? " " : "")
 
         TranscriptText = Before + Insert + After
         let NewOffset = Offset + Insert.count
@@ -374,7 +382,7 @@ private struct ActionButton: View {
 }
 
 private struct RecordButton: View {
-    let Phase: RecorderService.PhaseKind
+    let IsRecording: Bool
     let Action: () -> Void
 
     var body: some View {
@@ -383,19 +391,19 @@ private struct RecordButton: View {
                 Circle()
                     .stroke(Color.red, lineWidth: 4)
                     .frame(width: 84, height: 84)
-                if Phase == .Idle {
+                if IsRecording {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.red)
+                        .frame(width: 34, height: 34)
+                } else {
                     Circle()
                         .fill(Color.red)
                         .frame(width: 66, height: 66)
-                } else {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.red.opacity(Phase == .Paused ? 0.5 : 1))
-                        .frame(width: 34, height: 34)
                 }
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Phase == .Idle ? "Aufnahme starten" : "Aufnahme beenden")
+        .accessibilityLabel(IsRecording ? "Aufnahme beenden" : "Aufnahme starten")
     }
 }
 

@@ -55,7 +55,7 @@ final class AppSettings {
     var NextcloudUrl: String { didSet { Store.set(NextcloudUrl, forKey: "NextcloudUrl") } }
     var NextcloudUser: String { didSet { Store.set(NextcloudUser, forKey: "NextcloudUser") } }
     var NextcloudPassword: String { didSet { KeychainStore.Save(NextcloudPassword, Key: "NextcloudPassword") } }
-    var NextcloudFolder: String { didSet { Store.set(NextcloudFolder, forKey: "NextcloudFolder") } }
+    var SilenceSeconds: Double { didSet { Store.set(SilenceSeconds, forKey: "SilenceSeconds") } }
     var ClearAfterUpload: Bool { didSet { Store.set(ClearAfterUpload, forKey: "ClearAfterUpload") } }
 
     init() {
@@ -71,7 +71,7 @@ final class AppSettings {
         NextcloudUrl = Defaults.string(forKey: "NextcloudUrl") ?? ""
         NextcloudUser = Defaults.string(forKey: "NextcloudUser") ?? ""
         NextcloudPassword = KeychainStore.Load("NextcloudPassword")
-        NextcloudFolder = Defaults.string(forKey: "NextcloudFolder") ?? "Diktate"
+        SilenceSeconds = Defaults.object(forKey: "SilenceSeconds") as? Double ?? 0.8
         ClearAfterUpload = Defaults.bool(forKey: "ClearAfterUpload")
     }
 }

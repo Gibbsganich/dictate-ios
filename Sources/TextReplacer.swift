@@ -59,6 +59,39 @@ enum TextReplacer {
         return CapitalizeAfterLineBreaks(Output).trimmingCharacters(in: .whitespaces)
     }
 
+    private static let Ordinals = [
+        "erstens", "zweitens", "drittens", "viertens", "fünftens",
+        "sechstens", "siebtens", "achtens", "neuntens", "zehntens"
+    ]
+
+    /// „erstens“, „zweitens“ … am Zeilenanfang werden zu „1.“, „2.“ …
+    /// AtLineStart gibt an, ob der Text am Anfang einer Zeile eingefügt wird.
+    static func ApplyEnumerations(_ Input: String, AtLineStart: Bool) -> String {
+        let Alternatives = Ordinals.joined(separator: "|")
+        let Pattern = "(^|\\n)[ \\t]*(" + Alternatives + ")(?!\\p{L})[\\s,.:;]*(\\p{L})?"
+        guard let Regex = try? NSRegularExpression(pattern: Pattern, options: [.caseInsensitive]) else { return Input }
+
+        let Source = Input as NSString
+        var Output = ""
+        var Position = 0
+        for Match in Regex.matches(in: Input, range: NSRange(location: 0, length: Source.length)) {
+            let Lead = Source.substring(with: Match.range(at: 1))
+            // Am Textanfang nur umwandeln, wenn auch im Dokument eine neue Zeile beginnt
+            if Lead.isEmpty && !AtLineStart { continue }
+            let Word = Source.substring(with: Match.range(at: 2)).lowercased()
+            guard let Index = Ordinals.firstIndex(of: Word) else { continue }
+            var Next = ""
+            if Match.range(at: 3).location != NSNotFound {
+                Next = Source.substring(with: Match.range(at: 3)).uppercased()
+            }
+            Output += Source.substring(with: NSRange(location: Position, length: Match.range.location - Position))
+            Output += Lead + "\(Index + 1). " + Next
+            Position = Match.range.location + Match.range.length
+        }
+        Output += Source.substring(from: Position)
+        return Output
+    }
+
     /// Nach einem Zeilenumbruch groß weiterschreiben.
     private static func CapitalizeAfterLineBreaks(_ Input: String) -> String {
         var Output = ""
