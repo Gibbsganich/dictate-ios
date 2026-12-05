@@ -52,7 +52,7 @@ struct ContentView: View {
             MailComposeView(
                 Recipient: Prefs.EmailAddress,
                 Subject: MailSubject(),
-                Body: TranscriptText,
+                MessageBody: TranscriptText,
                 OnFinish: { ShowMail = false }
             )
             .ignoresSafeArea()
@@ -418,7 +418,7 @@ private struct LevelMeter: View {
 struct MailComposeView: UIViewControllerRepresentable {
     let Recipient: String
     let Subject: String
-    let Body: String
+    let MessageBody: String
     let OnFinish: () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(OnFinish: OnFinish) }
@@ -428,7 +428,7 @@ struct MailComposeView: UIViewControllerRepresentable {
         Controller.mailComposeDelegate = context.coordinator
         Controller.setToRecipients([Recipient])
         Controller.setSubject(Subject)
-        Controller.setMessageBody(Body, isHTML: false)
+        Controller.setMessageBody(MessageBody, isHTML: false)
         return Controller
     }
 

@@ -23,7 +23,7 @@ jobs:
 
       - name: App bauen (unsigniert)
         run: |
-          set -o pipefail
+          set +e
           xcodebuild \
             -project Dictate.xcodeproj \
             -scheme Dictate \
@@ -36,12 +36,11 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee build.log | grep -E "(error|warning: .*deprecated|BUILD SUCCEEDED|BUILD FAILED)" || true
-          test -d build/Build/Products/Release-iphoneos/Dictate.app
-
-      - name: Fehlerprotokoll anzeigen
-        if: failure()
-        run: grep -E "error:" -A3 build.log | head -150 || tail -100 build.log
+            build > build.log 2>&1
+          Status=$?
+          grep -E "Sources/.*(error|warning):" build.log | sort -u | head -100
+          tail -5 build.log
+          exit $Status
 
       - name: IPA erstellen
         run: |
