@@ -4,6 +4,7 @@ options:
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
+  developmentLanguage: de
 
 packages:
   WhisperKit:
@@ -38,6 +39,9 @@ targets:
       path: Sources/Info.plist
       properties:
         CFBundleDisplayName: Diktat
+        CFBundleDevelopmentRegion: de
+        CFBundleLocalizations:
+          - de
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
