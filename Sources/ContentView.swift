@@ -64,7 +64,7 @@ struct ContentView: View {
                 .presentationDetents([.medium, .large])
         }
         .confirmationDialog("Den gesamten Text löschen?", isPresented: $ShowClearConfirm, titleVisibility: .visible) {
-            Button("Text löschen", role: .destructive) { ClearText() }
+            Button("Text löschen", role: .destructive) { ClearAll() }
         }
         .alert("Unverarbeitete Aufnahmen", isPresented: $ShowPendingAlert) {
             Button("Jetzt erkennen") { PendingUrls.forEach(Enqueue) }
@@ -346,6 +346,15 @@ struct ContentView: View {
         CursorOffset = NewOffset
         let NewIndex = TranscriptText.index(TranscriptText.startIndex, offsetBy: NewOffset)
         Selection = TextSelection(insertionPoint: NewIndex)
+    }
+
+    /// Papierkorb: Text löschen und Anzeige zurücksetzen (Aufnahmedauer, Status).
+    private func ClearAll() {
+        ClearText()
+        if !Recorder.IsRecording {
+            Recorder.ResetElapsed()
+            StatusText = "Bereit"
+        }
     }
 
     private func ClearText() {

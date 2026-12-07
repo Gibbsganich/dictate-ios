@@ -64,6 +64,12 @@ final class LiveRecorder {
         }
     }
 
+    /// Aufnahmedauer auf 00:00 zurücksetzen (nur wenn gerade nicht aufgenommen wird).
+    func ResetElapsed() {
+        guard !IsRecording else { return }
+        Elapsed = 0
+    }
+
     func Stop() {
         guard IsRecording else { return }
         IsRecording = false
