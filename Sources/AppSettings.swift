@@ -75,6 +75,10 @@ final class AppSettings {
     var SilenceSeconds: Double { didSet { Store.set(SilenceSeconds, forKey: "SilenceSeconds") } }
     var ContinuousRecognition: Bool { didSet { Store.set(ContinuousRecognition, forKey: "ContinuousRecognition") } }
     var Vocabulary: String { didSet { Store.set(Vocabulary, forKey: "Vocabulary") } }
+    /// Zuletzt verwendete Akten, die neueste zuerst.
+    var RecentCaseFiles: [String] { didSet { Store.set(RecentCaseFiles, forKey: "RecentCaseFiles") } }
+    /// Akte des aktuellen Diktats, z. B. „10000/26 BMW“
+    var CurrentCaseFile: String? { didSet { Store.set(CurrentCaseFile, forKey: "CurrentCaseFile") } }
     var ClearAfterUpload: Bool { didSet { Store.set(ClearAfterUpload, forKey: "ClearAfterUpload") } }
 
     init() {
@@ -93,6 +97,21 @@ final class AppSettings {
         SilenceSeconds = Defaults.object(forKey: "SilenceSeconds") as? Double ?? 0.8
         ContinuousRecognition = Defaults.object(forKey: "ContinuousRecognition") as? Bool ?? true
         Vocabulary = Defaults.string(forKey: "Vocabulary") ?? AppSettings.DefaultVocabulary
+        RecentCaseFiles = Defaults.stringArray(forKey: "RecentCaseFiles") ?? []
+        CurrentCaseFile = Defaults.string(forKey: "CurrentCaseFile")
         ClearAfterUpload = Defaults.bool(forKey: "ClearAfterUpload")
+    }
+
+    /// Setzt eine Akte an den Anfang der Liste (neu oder zuletzt verwendet).
+    func UseCaseFile(_ Name: String) {
+        let Trimmed = Name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !Trimmed.isEmpty else { return }
+        var List = RecentCaseFiles.filter { $0.caseInsensitiveCompare(Trimmed) != .orderedSame }
+        List.insert(Trimmed, at: 0)
+        RecentCaseFiles = Array(List.prefix(200))
+    }
+
+    func RemoveCaseFile(_ Name: String) {
+        RecentCaseFiles.removeAll { $0 == Name }
     }
 }

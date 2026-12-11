@@ -23,6 +23,7 @@ struct ContentView: View {
     @State private var IsUploading = false
 
     @State private var ShowSettings = false
+    @State private var ShowCaseFiles = false
     @State private var ShowMail = false
     @State private var ShareFileUrl: URL?
     @State private var ShowClearConfirm = false
@@ -34,6 +35,9 @@ struct ContentView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 ActionBar
+                if let CaseFile = Prefs.CurrentCaseFile {
+                    CaseFileBanner(CaseFile)
+                }
                 Divider()
                 Editor
                 Divider()
@@ -45,6 +49,11 @@ struct ContentView: View {
                     Spacer()
                     Button("Fertig") { EditorFocused = false }
                 }
+            }
+        }
+        .sheet(isPresented: $ShowCaseFiles) {
+            CaseFileView(Prefs: Prefs, Selected: Prefs.CurrentCaseFile) { Name in
+                Prefs.CurrentCaseFile = Name
             }
         }
         .sheet(isPresented: $ShowSettings) {
@@ -99,6 +108,8 @@ struct ContentView: View {
 
     private var ActionBar: some View {
         HStack(spacing: 0) {
+            ActionButton(Symbol: Prefs.CurrentCaseFile == nil ? "folder" : "folder.fill", Label: "Akte auswählen",
+                         Action: { ShowCaseFiles = true })
             ActionButton(Symbol: "envelope", Label: "E-Mail senden", Action: SendEmail)
             ActionButton(Symbol: "icloud.and.arrow.up", Label: "In Nextcloud speichern", Action: UploadToNextcloud)
                 .disabled(IsUploading)
@@ -110,6 +121,26 @@ struct ContentView: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 4)
         .background(Color(.secondarySystemBackground))
+    }
+
+    /// Anzeige der gewählten Akte unter der Symbolleiste; Tippen öffnet die Aktenauswahl.
+    private func CaseFileBanner(_ CaseFile: String) -> some View {
+        Button {
+            ShowCaseFiles = true
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "folder.fill")
+                Text("Akte: \(CaseFile)")
+                    .lineLimit(1)
+                Spacer()
+            }
+            .font(.subheadline)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .background(Color(.secondarySystemBackground))
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: Mitte – Text
@@ -357,10 +388,12 @@ struct ContentView: View {
         }
     }
 
+    /// Text löschen – damit ist das Diktat abgeschlossen, die Akte wird ebenfalls zurückgesetzt.
     private func ClearText() {
         TranscriptText = ""
         CursorOffset = nil
         Selection = nil
+        Prefs.CurrentCaseFile = nil
     }
 
     // MARK: Versand
@@ -375,7 +408,8 @@ struct ContentView: View {
 
     private func MailSubject() -> String {
         let Prefix = Prefs.EmailSubject.isEmpty ? "Diktat" : Prefs.EmailSubject
-        return "\(Prefix) \(Date().formatted(date: .numeric, time: .shortened))"
+        let CaseFile = Prefs.CurrentCaseFile.map { " \($0)" } ?? ""
+        return "\(Prefix)\(CaseFile) \(Date().formatted(date: .numeric, time: .shortened))"
     }
 
     private func SendEmail() {
@@ -401,7 +435,7 @@ struct ContentView: View {
 
     private func UploadToNextcloud() {
         guard HasText() else { return }
-        let FileName = Formatting.FileName()
+        let FileName = Formatting.FileName(CaseFile: Prefs.CurrentCaseFile)
         IsUploading = true
         StatusText = "Wird hochgeladen …"
         Task {
@@ -419,7 +453,7 @@ struct ContentView: View {
 
     private func ShareText() {
         guard HasText() else { return }
-        let Url = FileManager.default.temporaryDirectory.appending(path: Formatting.FileName())
+        let Url = FileManager.default.temporaryDirectory.appending(path: Formatting.FileName(CaseFile: Prefs.CurrentCaseFile))
         do {
             try TranscriptText.write(to: Url, atomically: true, encoding: .utf8)
             ShareFileUrl = Url

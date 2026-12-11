@@ -36,8 +36,20 @@ enum Formatting {
         return String(format: "%02d:%02d", Total / 60, Total % 60)
     }
 
-    static func FileName() -> String {
-        "Diktat_\(Stamp()).txt"
+    /// Dateiname für Teilen und Upload, mit Akte z. B. „Diktat_2026-12-11_08-30-12 10000-26 BMW.txt“
+    static func FileName(CaseFile: String? = nil) -> String {
+        guard let CaseFile, !CaseFile.trimmingCharacters(in: .whitespaces).isEmpty else {
+            return "Diktat_\(Stamp()).txt"
+        }
+        return "Diktat_\(Stamp()) \(SafeFileName(CaseFile)).txt"
+    }
+
+    /// Entfernt Zeichen, die in Dateinamen nicht erlaubt sind (wie in der Notizen-App).
+    static func SafeFileName(_ Value: String) -> String {
+        let Invalid = CharacterSet(charactersIn: "/\\:?%*|\"<>")
+        let Cleaned = Value.components(separatedBy: Invalid).joined(separator: "-")
+            .trimmingCharacters(in: .whitespaces)
+        return Cleaned.isEmpty ? "Diktat" : Cleaned
     }
 }
 
