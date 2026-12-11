@@ -408,8 +408,9 @@ struct ContentView: View {
 
     private func MailSubject() -> String {
         let Prefix = Prefs.EmailSubject.isEmpty ? "Diktat" : Prefs.EmailSubject
-        let CaseFile = Prefs.CurrentCaseFile.map { " \($0)" } ?? ""
-        return "\(Prefix)\(CaseFile) \(Date().formatted(date: .numeric, time: .shortened))"
+        // Mit Akte: „10000/26 BMW Diktat 11.12.26, 08:30“
+        let CaseFile = Prefs.CurrentCaseFile.map { "\($0) " } ?? ""
+        return "\(CaseFile)\(Prefix) \(Date().formatted(date: .numeric, time: .shortened))"
     }
 
     private func SendEmail() {
