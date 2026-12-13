@@ -86,6 +86,7 @@ Anzeige in der App: Einstellungen → Version.
 
 | Version | Änderungen |
 |---|---|
+| 1.6.2 | Gebaut mit Xcode 27 / iOS-27-SDK (GitHub-Runner „xcode-27“) |
 | 1.6.1 | Einstellungen: Beispiel-Link unter „Cloud“ nicht mehr doppelt; „In der Cloud gespeichert“ statt „Nextcloud“ |
 | 1.6.0 | Whisper entfernt – nur noch Apple-Spracherkennung; Einstellungen: „Zusatzvokabular“, Abschnitt „Cloud“ mit kopierbarem Beispiel-Link, Copyright |
 | 1.5.0 | TestFlight-Verteilung, Datenschutz-Manifest und Datenschutzerklärung; App-Name „Dictate“ |
