@@ -67,7 +67,7 @@ enum PendingStore {
     /// Speichert einen Sprachabschnitt (16 kHz, mono) als WAV-Datei, bis er erkannt wurde.
     static func SaveSegment(_ Samples: [Float]) throws -> URL {
         Counter += 1
-        let Url = Folder.appending(path: "Abschnitt_\(Formatting.Stamp())_\(String(format: "%04d", Counter)).wav")
+        let Url = Folder.appending(path: "Aufnahme_\(Formatting.Stamp())_\(String(format: "%04d", Counter)).wav")
         let FileSettings: [String: Any] = [
             AVFormatIDKey: Int(kAudioFormatLinearPCM),
             AVSampleRateKey: 16000,

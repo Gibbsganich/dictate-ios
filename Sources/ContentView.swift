@@ -198,18 +198,8 @@ struct ContentView: View {
         if SpellingActive {
             return "Buchstabiermodus aktiv – „Ende Buchstabieren“ beendet ihn"
         }
-        if Prefs.Engine == .Whisper {
-            switch Transcription.WhisperState {
-            case .Downloading(let Fraction):
-                return "Whisper-Modell wird heruntergeladen … \(Int(Fraction * 100)) %"
-            case .Loading:
-                return "Whisper-Modell wird vorbereitet … (beim ersten Mal einige Minuten)"
-            default:
-                break
-            }
-        }
         if IsProcessing && !Recorder.IsRecording && Queue.count > 0 {
-            return "Text wird erkannt … (noch \(Queue.count + 1) Abschnitte)"
+            return "Text wird erkannt … (noch \(Queue.count + 1) Aufnahmen)"
         }
         return StatusText
     }
@@ -228,9 +218,8 @@ struct ContentView: View {
     private func StartRecording() async {
         SpellingActive = false
         let Continuous = Prefs.ContinuousRecognition
-        let UseAppleLive = Continuous && Prefs.Engine == .Apple
         do {
-            if UseAppleLive {
+            if Continuous {
                 // Apple: Audio wird fortlaufend an die Erkennung gestreamt
                 StatusText = "Spracherkennung wird vorbereitet …"
                 let Live = AppleLiveTranscriber()
@@ -241,12 +230,11 @@ struct ContentView: View {
                 Recorder.SetSampleHandler { Samples in Live.Append(Samples) }
                 Recorder.OnSegment = nil
             } else {
-                // Whisper (Abschnitte nach Sprechpausen) oder Erkennung erst nach Aufnahmeende
+                // Erkennung erst nach dem Beenden der Aufnahme, in einem Durchgang
                 Recorder.SetSampleHandler(nil)
                 Recorder.OnSegment = { Samples in HandleSegment(Samples) }
-                if Prefs.Engine == .Whisper { Task { try? await Transcription.PrepareWhisper() } }
             }
-            try await Recorder.Start(SilenceSeconds: Prefs.SilenceSeconds, SplitOnPauses: Continuous && !UseAppleLive)
+            try await Recorder.Start()
             UIApplication.shared.isIdleTimerDisabled = true
             StatusText = Continuous
                 ? "Aufnahme läuft – der Text erscheint fortlaufend"
@@ -296,13 +284,13 @@ struct ContentView: View {
         return (Result, Spelled.GlueToPrevious)
     }
 
-    /// Ein Sprachabschnitt ist fertig: sichern und zur Erkennung einreihen.
+    /// Aufnahme beendet: sichern und zur Erkennung einreihen.
     private func HandleSegment(_ Samples: [Float]) {
         do {
             let Url = try PendingStore.SaveSegment(Samples)
             Enqueue(Url)
         } catch {
-            ErrorMessage = "Abschnitt konnte nicht gespeichert werden: \(error.localizedDescription)"
+            ErrorMessage = "Aufnahme konnte nicht gespeichert werden: \(error.localizedDescription)"
         }
     }
 
@@ -322,8 +310,7 @@ struct ContentView: View {
             let StartTime = Date()
             do {
                 let Raw = try await Transcription.Transcribe(
-                    Url: Url, Engine: Prefs.Engine, LanguageCode: Prefs.LanguageCode,
-                    Vocabulary: Prefs.Vocabulary, Prompt: PromptContext()
+                    Url: Url, LanguageCode: Prefs.LanguageCode, Vocabulary: Prefs.Vocabulary
                 )
                 let Prepared = PrepareText(Raw)
                 if !Prepared.Text.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -331,21 +318,14 @@ struct ContentView: View {
                 }
                 PendingStore.Remove(Url)
                 if !Recorder.IsRecording {
-                    StatusText = String(format: "Fertig – letzter Abschnitt erkannt in %.1f s", Date().timeIntervalSince(StartTime))
+                    StatusText = String(format: "Fertig – erkannt in %.1f s", Date().timeIntervalSince(StartTime))
                 }
             } catch {
-                StatusText = "Fehler – der Abschnitt bleibt gespeichert"
+                StatusText = "Fehler – die Aufnahme bleibt gespeichert"
                 ErrorMessage = "Erkennung fehlgeschlagen: \(error.localizedDescription)\n\nDie Aufnahme wird beim nächsten Start erneut angeboten."
             }
         }
         IsProcessing = false
-    }
-
-    /// Text vor der Einfügeposition als Kontext für Whisper.
-    private func PromptContext() -> String {
-        let Offset = min(CursorOffset ?? TranscriptText.count, TranscriptText.count)
-        let Before = TranscriptText.prefix(Offset)
-        return String(Before.suffix(300))
     }
 
     // MARK: Text einfügen (an der Cursorposition oder am Ende)

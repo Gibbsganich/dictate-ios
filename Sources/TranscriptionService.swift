@@ -2,143 +2,34 @@ import AVFoundation
 import Foundation
 import Observation
 import Speech
-import WhisperKit
 
-/// Wandelt Aufnahmen in Text um – wahlweise mit Apples eingebauter Erkennung oder mit Whisper.
-/// Beide Verfahren arbeiten ausschließlich auf dem iPhone.
+/// Wandelt Aufnahmen mit der Apple-Spracherkennung in Text um – ausschließlich auf dem iPhone.
 @MainActor
 @Observable
 final class TranscriptionService {
-    enum ModelStateKind: Equatable {
-        case NotLoaded
-        case Downloading(Double)
-        case Loading
-        case Ready
-        case Failed(String)
-    }
-
-    static let WhisperVariant = "large-v3-v20240930_626MB"
-    private static let FolderKey = "WhisperModelFolder"
-
-    private(set) var WhisperState: ModelStateKind = .NotLoaded
     /// Unveränderter Text der letzten Erkennung (zur Kontrolle der Diktierbefehle)
     var LastRawText = ""
-    @ObservationIgnored private var WhisperPipe: WhisperKit?
-    @ObservationIgnored private var WhisperTask: Task<Void, Error>?
 
-    var IsWhisperDownloaded: Bool {
-        guard let Path = UserDefaults.standard.string(forKey: Self.FolderKey) else { return false }
-        return FileManager.default.fileExists(atPath: Path)
+    init() {
+        Self.RemoveOldWhisperFiles()
     }
 
-    // MARK: Erkennung
-
-    /// Prompt: der zuletzt geschriebene Text, damit Whisper Schreibweisen und Satzzusammenhang fortführt.
-    /// Vocabulary: Fachbegriffe – bei Whisper als Prompt, bei Apple als Zusatzvokabular.
-    func Transcribe(Url: URL, Engine: SpeechEngineKind, LanguageCode: String, Vocabulary: String = "", Prompt: String = "") async throws -> String {
-        let Raw = try await TranscribeRaw(Url: Url, Engine: Engine, LanguageCode: LanguageCode, Vocabulary: Vocabulary, Prompt: Prompt)
+    /// Vocabulary: Fachbegriffe als Zusatzvokabular für die Apple-Spracherkennung.
+    func Transcribe(Url: URL, LanguageCode: String, Vocabulary: String = "") async throws -> String {
+        let Raw = try await AppleSpeech.Transcribe(
+            Url: Url, LanguageCode: LanguageCode, Vocabulary: AppSettings.VocabularyTerms(Vocabulary)
+        )
         LastRawText = Raw
         return Raw
     }
 
-    private func TranscribeRaw(Url: URL, Engine: SpeechEngineKind, LanguageCode: String, Vocabulary: String, Prompt: String) async throws -> String {
-        switch Engine {
-        case .Apple:
-            return try await AppleSpeech.Transcribe(Url: Url, LanguageCode: LanguageCode, Vocabulary: AppSettings.VocabularyTerms(Vocabulary))
-        case .Whisper:
-            try await PrepareWhisper()
-            guard let WhisperPipe else { throw AppError.Message("Das Whisper-Modell ist nicht geladen.") }
-            // Prompt für Whisper: zuerst die Fachbegriffe (höchstens 150 Token),
-            // dann das Ende des bisherigen Textes (höchstens 70 Token). Whisper erlaubt insgesamt 223 Token.
-            var PromptTokens: [Int]?
-            if let Tokenizer = WhisperPipe.tokenizer {
-                let Special = Tokenizer.specialTokens.specialTokenBegin
-                var Tokens: [Int] = []
-                let Terms = Vocabulary.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
-                if !Terms.isEmpty {
-                    Tokens += Array(Tokenizer.encode(text: " " + Terms).filter { $0 < Special }.prefix(150))
-                }
-                if !Prompt.isEmpty {
-                    Tokens += Array(Tokenizer.encode(text: " " + Prompt).filter { $0 < Special }.suffix(70))
-                }
-                PromptTokens = Tokens.isEmpty ? nil : Tokens
-            }
-            let Options = DecodingOptions(
-                task: .transcribe,
-                language: LanguageCode,
-                temperatureFallbackCount: 3,
-                skipSpecialTokens: true,
-                withoutTimestamps: true,
-                promptTokens: PromptTokens,
-                chunkingStrategy: .vad
-            )
-            let Results = try await WhisperPipe.transcribe(audioPath: Url.path, decodeOptions: Options)
-            let Text = Self.RemoveHallucinations(Self.Clean(Results.map { $0.text }.joined(separator: " ")))
-            // Gibt Whisper bei Stille nur den Prompt wieder, wird das verworfen.
-            if Text.count > 15 && Vocabulary.contains(Text.trimmingCharacters(in: CharacterSet(charactersIn: " ."))) { return "" }
-            return Text
+    /// Frühere Versionen konnten ein Whisper-Modell (ca. 630 MB) laden – das wird nicht mehr gebraucht und gelöscht.
+    private static func RemoveOldWhisperFiles() {
+        let Folder = URL.documentsDirectory.appending(path: "huggingface", directoryHint: .isDirectory)
+        if FileManager.default.fileExists(atPath: Folder.path) {
+            try? FileManager.default.removeItem(at: Folder)
         }
-    }
-
-    // MARK: Whisper-Modell
-
-    /// Lädt das Whisper-Modell herunter (einmalig) und bereitet es vor. Mehrfache Aufrufe warten auf denselben Vorgang.
-    func PrepareWhisper() async throws {
-        if WhisperPipe != nil { return }
-        if let WhisperTask {
-            try await WhisperTask.value
-            return
-        }
-        let NewTask = Task { try await LoadWhisper() }
-        WhisperTask = NewTask
-        defer { WhisperTask = nil }
-        try await NewTask.value
-    }
-
-    private func LoadWhisper() async throws {
-        do {
-            var FolderPath = UserDefaults.standard.string(forKey: Self.FolderKey)
-            if FolderPath == nil || !FileManager.default.fileExists(atPath: FolderPath ?? "") {
-                WhisperState = .Downloading(0)
-                let Folder = try await WhisperKit.download(variant: Self.WhisperVariant, progressCallback: { [weak self] Progress in
-                    let Fraction = Progress.fractionCompleted
-                    Task { @MainActor in
-                        guard let self else { return }
-                        if case .Downloading = self.WhisperState { self.WhisperState = .Downloading(Fraction) }
-                    }
-                })
-                FolderPath = Folder.path
-                UserDefaults.standard.set(Folder.path, forKey: Self.FolderKey)
-            }
-
-            WhisperState = .Loading
-            let Config = WhisperKitConfig(
-                model: Self.WhisperVariant,
-                modelFolder: FolderPath,
-                verbose: false,
-                prewarm: true,
-                load: true,
-                download: false
-            )
-            WhisperPipe = try await WhisperKit(Config)
-            WhisperState = .Ready
-        } catch {
-            WhisperState = .Failed(error.localizedDescription)
-            throw error
-        }
-    }
-
-    /// Whisper erfindet bei Geräuschen gelegentlich typische Untertitel-Sätze – diese werden verworfen.
-    private static func RemoveHallucinations(_ Value: String) -> String {
-        let Lower = Value.lowercased()
-        let Markers = ["untertitel", "amara.org", "copyright", "www.", "für funk"]
-        return Markers.contains(where: { Lower.contains($0) }) ? "" : Value
-    }
-
-    private static func Clean(_ Value: String) -> String {
-        var Output = Value
-        while Output.contains("  ") { Output = Output.replacingOccurrences(of: "  ", with: " ") }
-        return Output.trimmingCharacters(in: .whitespacesAndNewlines)
+        UserDefaults.standard.removeObject(forKey: "WhisperModelFolder")
     }
 }
 

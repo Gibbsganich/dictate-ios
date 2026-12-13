@@ -1,39 +1,29 @@
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @Bindable var Prefs: AppSettings
     var Transcription: TranscriptionService
     @Environment(\.dismiss) private var Dismiss
+    @State private var LinkCopied = false
+
+    /// Beispieladresse im Hinweis unter „Cloud“; Antippen kopiert sie in die Zwischenablage.
+    private static let ExampleLink = "https://cloud.de/remote.php/dav/files/Name/Ordner"
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Verfahren", selection: $Prefs.Engine) {
-                        ForEach(SpeechEngineKind.allCases) { Kind in
-                            Text(Kind.DisplayName).tag(Kind)
-                        }
-                    }
                     Picker("Sprache", selection: $Prefs.LanguageCode) {
                         Text("Deutsch").tag("de")
                         Text("Englisch").tag("en")
                         Text("Französisch").tag("fr")
                     }
-                    if Prefs.Engine == .Whisper {
-                        WhisperModelRow
-                    }
                     Toggle("Fortlaufende Erkennung", isOn: $Prefs.ContinuousRecognition)
-                    if Prefs.ContinuousRecognition && Prefs.Engine == .Whisper {
-                        Stepper(value: $Prefs.SilenceSeconds, in: 0.4...3.0, step: 0.1) {
-                            LabeledContent("Sprechpause", value: String(format: "%.1f s", Prefs.SilenceSeconds))
-                        }
-                    }
                 } header: {
                     Text("Spracherkennung")
                 } footer: {
-                    Text(Prefs.Engine == .Apple
-                         ? "In iOS eingebaut, sehr schnell. Fortlaufend: Der Text erscheint während des Diktats, Apple erkennt Satzgrenzen selbst. Sonst erscheint der Text nach dem Beenden der Aufnahme."
-                         : "Höchste Genauigkeit. Das Modell (ca. 630 MB) wird einmalig heruntergeladen; die erste Vorbereitung dauert einige Minuten. Fortlaufend: Der Text erscheint nach jeder Sprechpause. Sonst nach dem Beenden der Aufnahme.")
+                    Text("Apple-Spracherkennung, vollständig auf diesem iPhone. Fortlaufend: Der Text erscheint schon während des Diktats. Aus: Der Text erscheint nach dem Beenden der Aufnahme.")
                 }
 
                 Section {
@@ -45,9 +35,9 @@ struct SettingsView: View {
                         Prefs.Vocabulary = AppSettings.DefaultVocabulary
                     }
                 } header: {
-                    Text("Fachbegriffe")
+                    Text("Zusatzvokabular")
                 } footer: {
-                    Text("Begriffe, Abkürzungen und Zitierweisen, durch Komma getrennt. Whisper erhält den Text als Prompt und übernimmt Schreibweise und Stil, Apple nutzt die Begriffe als Zusatzvokabular. Kürzer ist oft besser: Whisper berücksichtigt nur etwa die ersten 600 Zeichen.")
+                    Text("Fachbegriffe, Namen und Abkürzungen, durch Komma getrennt. Die Apple-Spracherkennung erkennt diese Wörter bevorzugt – hilfreich vor allem bei seltenen Begriffen, Gerichts- und Mandantennamen. Feste Schreibweisen oder Zeichen wie „§“ lassen sich damit nicht erzwingen; dafür die Diktierbefehle verwenden.")
                 }
 
                 Section {
@@ -107,15 +97,15 @@ struct SettingsView: View {
                     }
                     Toggle("Text nach Upload löschen", isOn: $Prefs.ClearAfterUpload)
                 } header: {
-                    Text("Nextcloud")
+                    Text("Cloud")
                 } footer: {
-                    Text(Prefs.NextcloudMode == .Share
-                         ? "Ordner in Nextcloud per Link freigeben mit der Berechtigung „Dateiablage (nur Hochladen)“."
-                         : "Vollständige WebDAV-Adresse des Zielordners, z. B. https://cloud.kanzlei.de/remote.php/dav/files/Name/Ordner. App-Passwort unter Nextcloud → Persönliche Einstellungen → Sicherheit erzeugen.")
+                    CloudFooter
                 }
 
                 Section {
                     LabeledContent("Version", value: AppInfo.Version)
+                    Text("© 2026 Bernd Schieferdecker")
+                        .foregroundStyle(.secondary)
                 } footer: {
                     Text("Die Sprachaufnahme wird ausschließlich auf diesem iPhone verarbeitet. Passwörter liegen im Schlüsselbund.")
                 }
@@ -130,34 +120,19 @@ struct SettingsView: View {
         }
     }
 
+    /// Hinweis unter dem Abschnitt „Cloud“. Der Beispiel-Link öffnet keinen Browser, sondern wird kopiert.
     @ViewBuilder
-    private var WhisperModelRow: some View {
-        switch Transcription.WhisperState {
-        case .NotLoaded:
-            Button(Transcription.IsWhisperDownloaded ? "Modell laden" : "Modell herunterladen (ca. 630 MB)") {
-                Task { try? await Transcription.PrepareWhisper() }
-            }
-        case .Downloading(let Fraction):
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Wird heruntergeladen … \(Int(Fraction * 100)) %")
-                ProgressView(value: Fraction)
-            }
-        case .Loading:
-            HStack(spacing: 10) {
-                ProgressView()
-                Text("Modell wird vorbereitet – beim ersten Mal einige Minuten")
-            }
-        case .Ready:
-            Label("Modell bereit", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-        case .Failed(let Message):
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Fehler: \(Message)")
-                    .foregroundStyle(.red)
-                Button("Erneut versuchen") {
-                    Task { try? await Transcription.PrepareWhisper() }
-                }
-            }
+    private var CloudFooter: some View {
+        if Prefs.NextcloudMode == .Share {
+            Text("Ordner in Nextcloud per Link freigeben mit der Berechtigung „Dateiablage (nur Hochladen)“.")
+        } else {
+            let Copied = LinkCopied ? " (kopiert)" : ""
+            Text(LocalizedStringKey("Vollständige WebDAV-Adresse des Zielordners, z. B. [\(Self.ExampleLink)](\(Self.ExampleLink))\(Copied). App-Passwort unter Nextcloud so erzeugen: Persönliche Einstellungen → Sicherheit."))
+                .environment(\.openURL, OpenURLAction { Url in
+                    UIPasteboard.general.string = Url.absoluteString
+                    LinkCopied = true
+                    return .handled
+                })
         }
     }
 }

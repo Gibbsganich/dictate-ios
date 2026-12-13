@@ -1,7 +1,6 @@
 # Dictate – Diktier-App für das iPhone
 
-Diktier-App mit Spracherkennung **direkt auf dem iPhone**: Apple-Spracherkennung (SpeechAnalyzer) oder
-Whisper Large v3 Turbo (WhisperKit). Der Text kann bearbeitet, per E-Mail versendet, in eine Nextcloud
+Diktier-App mit Spracherkennung **direkt auf dem iPhone** (Apple-Spracherkennung, SpeechAnalyzer). Der Text kann bearbeitet, per E-Mail versendet, in eine Nextcloud
 hochgeladen oder geteilt werden.
 
 ## Aufbau der Oberfläche
@@ -10,8 +9,8 @@ hochgeladen oder geteilt werden.
 - **Mitte:** Textfeld; neuer Text wird an der Cursorposition eingefügt
 - **Unten:** Aufnahmeknopf, Aufnahmedauer, Pegelanzeige, Status
 
-**Fortlaufende Erkennung:** Während der Aufnahme wird nach jeder Sprechpause (einstellbar, Standard 0,8 s)
-der bisherige Abschnitt erkannt und sofort eingefügt. „Erstens“, „zweitens“ … am Zeilenanfang werden zu „1.“, „2.“ …
+**Fortlaufende Erkennung:** Der Text erscheint schon während des Diktats; Apple erkennt Satzgrenzen selbst.
+Abschaltbar in den Einstellungen – dann wird der Text nach dem Beenden der Aufnahme in einem Durchgang erkannt. „Erstens“, „zweitens“ … am Zeilenanfang werden zu „1.“, „2.“ …
 
 **Buchstabieren und Zeichen:** „Leerzeichen“/„Leertaste“, „Schrägstrich“ und „Bindestrich“ funktionieren immer.
 Für Aktenzeichen und Namen: „Buchstabieren“ … „Ende Buchstabieren“. Dazwischen wird alles ohne Leerzeichen
@@ -19,8 +18,8 @@ zusammengesetzt; Zahlwörter werden zu Ziffern, die Buchstabiertafel (Anton, Ber
 zu Buchstaben, „klein“ schreibt den nächsten Buchstaben klein. Beispiel: „Buchstabieren vier Leerzeichen Konrad
 Leerzeichen eins zwei drei vier Schrägstrich zwei fünf Ende Buchstabieren“ → „4 K 1234/25“.
 
-Die Aufnahme läuft auch bei gesperrtem Bildschirm weiter. Jeder Sprachabschnitt bleibt gespeichert,
-bis er erfolgreich in Text umgewandelt wurde.
+Die Aufnahme läuft auch bei gesperrtem Bildschirm weiter. Bei abgeschalteter fortlaufender Erkennung bleibt die Aufnahme gespeichert,
+bis sie erfolgreich in Text umgewandelt wurde.
 
 ## App bauen
 
@@ -54,10 +53,8 @@ Für den dauerhaften Einsatz in der Kanzlei: Apple Developer Program (99 €/Jah
 
 ## Spracherkennung
 
-| Verfahren | Vorteile | Hinweise |
-|---|---|---|
-| Apple-Spracherkennung | sehr schnell, kein eigener Download | Sprachmodell lädt iOS beim ersten Diktat selbst |
-| Whisper Large v3 Turbo | höchste Genauigkeit | ca. 630 MB Download, erste Vorbereitung dauert einige Minuten |
+Die App nutzt ausschließlich die Apple-Spracherkennung (SpeechAnalyzer, ab iOS 26) – vollständig auf dem iPhone,
+ohne eigenen Modell-Download. Fachbegriffe aus den Einstellungen werden als Zusatzvokabular übergeben.
 
 ## Projektstruktur
 
@@ -89,6 +86,7 @@ Anzeige in der App: Einstellungen → Version.
 
 | Version | Änderungen |
 |---|---|
+| 1.6.0 | Whisper entfernt – nur noch Apple-Spracherkennung; Einstellungen: „Zusatzvokabular“, Abschnitt „Cloud“ mit kopierbarem Beispiel-Link, Copyright |
 | 1.5.0 | TestFlight-Verteilung, Datenschutz-Manifest und Datenschutzerklärung; App-Name „Dictate“ |
 | 1.4.1 | E-Mail-Betreff: Akte vor „Diktat“ |
 | 1.4.0 | Aktenauswahl wie in der Notizen-App, Akte im Dateinamen |

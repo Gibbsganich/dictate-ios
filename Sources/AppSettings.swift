@@ -1,20 +1,6 @@
 import Foundation
 import Observation
 
-enum SpeechEngineKind: String, CaseIterable, Identifiable {
-    case Apple
-    case Whisper
-
-    var id: String { rawValue }
-
-    var DisplayName: String {
-        switch self {
-        case .Apple: return "Apple-Spracherkennung"
-        case .Whisper: return "Whisper Large v3 Turbo"
-        }
-    }
-}
-
 enum NextcloudModeKind: String, CaseIterable, Identifiable {
     case Share
     case User
@@ -61,7 +47,6 @@ final class AppSettings {
 
     @ObservationIgnored private let Store = UserDefaults.standard
 
-    var Engine: SpeechEngineKind { didSet { Store.set(Engine.rawValue, forKey: "Engine") } }
     var LanguageCode: String { didSet { Store.set(LanguageCode, forKey: "LanguageCode") } }
     var Replacements: String { didSet { Store.set(Replacements, forKey: "Replacements") } }
     var EmailAddress: String { didSet { Store.set(EmailAddress, forKey: "EmailAddress") } }
@@ -72,7 +57,6 @@ final class AppSettings {
     var NextcloudUrl: String { didSet { Store.set(NextcloudUrl, forKey: "NextcloudUrl") } }
     var NextcloudUser: String { didSet { Store.set(NextcloudUser, forKey: "NextcloudUser") } }
     var NextcloudPassword: String { didSet { KeychainStore.Save(NextcloudPassword, Key: "NextcloudPassword") } }
-    var SilenceSeconds: Double { didSet { Store.set(SilenceSeconds, forKey: "SilenceSeconds") } }
     var ContinuousRecognition: Bool { didSet { Store.set(ContinuousRecognition, forKey: "ContinuousRecognition") } }
     var Vocabulary: String { didSet { Store.set(Vocabulary, forKey: "Vocabulary") } }
     /// Zuletzt verwendete Akten, die neueste zuerst.
@@ -83,7 +67,6 @@ final class AppSettings {
 
     init() {
         let Defaults = UserDefaults.standard
-        Engine = SpeechEngineKind(rawValue: Defaults.string(forKey: "Engine") ?? "") ?? .Apple
         LanguageCode = Defaults.string(forKey: "LanguageCode") ?? "de"
         Replacements = Defaults.string(forKey: "Replacements") ?? AppSettings.DefaultReplacements
         EmailAddress = Defaults.string(forKey: "EmailAddress") ?? ""
@@ -94,7 +77,6 @@ final class AppSettings {
         NextcloudUrl = Defaults.string(forKey: "NextcloudUrl") ?? ""
         NextcloudUser = Defaults.string(forKey: "NextcloudUser") ?? ""
         NextcloudPassword = KeychainStore.Load("NextcloudPassword")
-        SilenceSeconds = Defaults.object(forKey: "SilenceSeconds") as? Double ?? 0.8
         ContinuousRecognition = Defaults.object(forKey: "ContinuousRecognition") as? Bool ?? true
         Vocabulary = Defaults.string(forKey: "Vocabulary") ?? AppSettings.DefaultVocabulary
         RecentCaseFiles = Defaults.stringArray(forKey: "RecentCaseFiles") ?? []

@@ -1,9 +1,9 @@
 import AVFoundation
 import Observation
 
-/// Aufnahme mit fortlaufender Zerlegung in Sprachabschnitte.
-/// Nach einer Sprechpause (Standard 0,8 s) wird der bisherige Abschnitt sofort zur Erkennung weitergegeben,
-/// während die Aufnahme weiterläuft.
+/// Aufnahme vom Mikrofon (16 kHz, mono).
+/// Fortlaufend: Die Audiodaten gehen laufend an die Apple-Live-Erkennung (SetSampleHandler).
+/// Sonst: Die gesamte Aufnahme wird beim Beenden über OnSegment als ein Stück geliefert.
 @MainActor
 @Observable
 final class LiveRecorder {
@@ -42,7 +42,7 @@ final class LiveRecorder {
         }
     }
 
-    func Start(SilenceSeconds: Double, SplitOnPauses: Bool) async throws {
+    func Start() async throws {
         let Granted = await AVAudioApplication.requestRecordPermission()
         guard Granted else {
             throw AppError.Message("Kein Zugriff auf das Mikrofon. Bitte in den iOS-Einstellungen unter Datenschutz → Mikrofon erlauben.")
@@ -51,7 +51,7 @@ final class LiveRecorder {
         try Session.setCategory(.record, mode: .default)
         try Session.setActive(true)
 
-        try Capture.Start(SilenceSeconds: SilenceSeconds, SplitOnPauses: SplitOnPauses)
+        try Capture.Start()
         StartDate = Date()
         Elapsed = 0
         IsRecording = true
@@ -93,16 +93,16 @@ final class AudioCapture: @unchecked Sendable {
     private let ProcessQueue = DispatchQueue(label: "Dictate.AudioCapture")
     private let TargetFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
     private var Converter: AVAudioConverter?
-    private var Splitter = SpeechSplitter()
+    private var Splitter = RecordingCollector()
 
-    func Start(SilenceSeconds: Double, SplitOnPauses: Bool) throws {
+    func Start() throws {
         let Input = Engine.inputNode
         let InputFormat = Input.outputFormat(forBus: 0)
         guard InputFormat.sampleRate > 0, InputFormat.channelCount > 0 else {
             throw AppError.Message("Kein Mikrofon verfügbar.")
         }
         Converter = AVAudioConverter(from: InputFormat, to: TargetFormat)
-        ProcessQueue.sync { Splitter = SpeechSplitter(SilenceSeconds: SilenceSeconds, SplitOnPauses: SplitOnPauses) }
+        ProcessQueue.sync { Splitter = RecordingCollector() }
 
         Input.removeTap(onBus: 0)
         Input.installTap(onBus: 0, bufferSize: 4096, format: InputFormat) { [weak self] Buffer, _ in
@@ -157,107 +157,40 @@ final class AudioCapture: @unchecked Sendable {
     }
 }
 
-/// Einfache Sprachpausen-Erkennung über die Lautstärke mit mitlaufendem Grundrauschen.
-struct SpeechSplitter {
-    private static let SampleRate = 16000
-    private static let FrameSize = 480                    // 30 ms
-    private static let PreRollSamples = 16000 * 3 / 10    // 0,3 s vor Sprachbeginn mitnehmen
-    private static let MinSpeechSamples = 16000 / 4       // kürzer als 0,25 s Sprache wird verworfen
-    private static let MaxSegmentSamples = 16000 * 28     // spätestens nach 28 s trennen (Whisper-Fenster 30 s)
+/// Sammelt die gesamte Aufnahme und berechnet den Pegel für die Anzeige.
+struct RecordingCollector {
+    private static let MinSpeechSamples = 16000 / 4    // weniger als 0,25 s hörbare Sprache: Aufnahme verwerfen
 
-    private let SilenceLimit: Int
-    private let SplitOnPauses: Bool
-    private var Remainder: [Float] = []
-    private var PreRoll: [Float] = []
-    private var Current: [Float] = []
-    private var InSpeech = false
-    private var SilenceSamples = 0
+    private var Samples: [Float] = []
     private var SpeechSamples = 0
     private var NoiseFloor: Double?
 
-    /// SplitOnPauses = false: keine Zerlegung, die ganze Aufnahme wird beim Beenden als ein Abschnitt geliefert.
-    init(SilenceSeconds: Double = 0.8, SplitOnPauses: Bool = true) {
-        SilenceLimit = Int(SilenceSeconds * Double(Self.SampleRate))
-        self.SplitOnPauses = SplitOnPauses
-    }
+    mutating func Feed(_ NewSamples: [Float]) -> (Segments: [[Float]], Level: Double) {
+        Samples.append(contentsOf: NewSamples)
 
-    mutating func Feed(_ Samples: [Float]) -> (Segments: [[Float]], Level: Double) {
-        var Segments: [[Float]] = []
-        var LastDecibel = -90.0
-        Remainder.append(contentsOf: Samples)
+        var Sum: Float = 0
+        for Value in NewSamples { Sum += Value * Value }
+        let Rms = sqrt(Double(Sum) / Double(max(1, NewSamples.count)))
+        let Decibel = 20 * log10(Rms + 1e-9)
 
-        var Offset = 0
-        while Remainder.count - Offset >= Self.FrameSize {
-            let Frame = Array(Remainder[Offset..<(Offset + Self.FrameSize)])
-            Offset += Self.FrameSize
-
-            var Sum: Float = 0
-            for Value in Frame { Sum += Value * Value }
-            let Rms = sqrt(Double(Sum) / Double(Frame.count))
-            let Decibel = 20 * log10(Rms + 1e-9)
-            LastDecibel = Decibel
-
-            // Grundrauschen: fällt schnell, steigt langsam
-            if let Floor = NoiseFloor {
-                NoiseFloor = Decibel < Floor ? Floor * 0.9 + Decibel * 0.1 : Floor + (Decibel - Floor) * 0.002
-            } else {
-                NoiseFloor = Decibel
-            }
-            let Threshold = max((NoiseFloor ?? -60) + 10, -55)
-            let IsVoice = Decibel > Threshold
-
-            if !SplitOnPauses {
-                // Gesamte Aufnahme sammeln
-                Current.append(contentsOf: Frame)
-                if IsVoice { SpeechSamples += Frame.count }
-                InSpeech = true
-            } else if !InSpeech {
-                PreRoll.append(contentsOf: Frame)
-                if PreRoll.count > Self.PreRollSamples { PreRoll.removeFirst(PreRoll.count - Self.PreRollSamples) }
-                if IsVoice {
-                    InSpeech = true
-                    Current = PreRoll
-                    PreRoll = []
-                    SilenceSamples = 0
-                    SpeechSamples = Frame.count
-                }
-            } else {
-                Current.append(contentsOf: Frame)
-                if IsVoice {
-                    SilenceSamples = 0
-                    SpeechSamples += Frame.count
-                } else {
-                    SilenceSamples += Frame.count
-                }
-                if SilenceSamples >= SilenceLimit {
-                    if SpeechSamples >= Self.MinSpeechSamples { Segments.append(Current) }
-                    InSpeech = false
-                    Current = []
-                    SilenceSamples = 0
-                    SpeechSamples = 0
-                } else if Current.count >= Self.MaxSegmentSamples {
-                    Segments.append(Current)
-                    Current = []
-                    SpeechSamples = 0
-                }
-            }
+        // Grundrauschen mitführen, um echte Sprache von Stille zu unterscheiden
+        if let Floor = NoiseFloor {
+            NoiseFloor = Decibel < Floor ? Floor * 0.9 + Decibel * 0.1 : Floor + (Decibel - Floor) * 0.01
+        } else {
+            NoiseFloor = Decibel
         }
-        Remainder.removeFirst(Offset)
+        if Decibel > max((NoiseFloor ?? -60) + 10, -55) { SpeechSamples += NewSamples.count }
 
-        let Level = min(1, max(0, (LastDecibel + 60) / 50))
-        return (Segments, Level)
+        let Level = min(1, max(0, (Decibel + 60) / 50))
+        return ([], Level)
     }
 
-    /// Liefert den noch offenen Abschnitt beim Beenden der Aufnahme.
+    /// Liefert die gesamte Aufnahme beim Beenden (nur wenn tatsächlich gesprochen wurde).
     mutating func Flush() -> [Float]? {
         defer {
-            Current = []
-            InSpeech = false
-            Remainder = []
+            Samples = []
+            SpeechSamples = 0
         }
-        if InSpeech && SpeechSamples >= Self.MinSpeechSamples {
-            return Current + Remainder
-        }
-        return nil
+        return SpeechSamples >= Self.MinSpeechSamples ? Samples : nil
     }
 }

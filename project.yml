@@ -6,11 +6,6 @@ options:
   createIntermediateGroups: true
   developmentLanguage: de
 
-packages:
-  WhisperKit:
-    url: https://github.com/argmaxinc/WhisperKit
-    from: 1.1.1
-
 targets:
   Dictate:
     type: application
@@ -22,14 +17,11 @@ targets:
           - PrivacyInfo.xcprivacy
       - path: Sources/PrivacyInfo.xcprivacy
         buildPhase: resources
-    dependencies:
-      - package: WhisperKit
-        product: WhisperKit
     settings:
       base:
         PRODUCT_NAME: Dictate
         PRODUCT_BUNDLE_IDENTIFIER: com.gibbsganich.dictate
-        MARKETING_VERSION: 1.5.0
+        MARKETING_VERSION: 1.6.0
         CURRENT_PROJECT_VERSION: 9
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"

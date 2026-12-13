@@ -20,37 +20,27 @@ Die App ist so gebaut, dass der Anbieter **keine personenbezogenen Daten** der N
 - Die Spracherkennung erfolgt vollständig auf dem Gerät. Sprachaufnahmen werden nicht an den Anbieter oder an
   Dritte übertragen.
 
-Daten verlassen das Gerät nur, wenn der Nutzer dies selbst auslöst (E-Mail, Nextcloud-Upload, Teilen, Download des
-Whisper-Modells), und gehen dann ausschließlich an die in Abschnitt 5 genannten Empfänger.
+Daten verlassen das Gerät nur, wenn der Nutzer dies selbst auslöst (E-Mail, Nextcloud-Upload, Teilen), und gehen dann
+ausschließlich an die in Abschnitt 5 genannten Empfänger.
 
 ## 3. Mikrofon und Sprachaufnahmen
 
-Die App greift nur während einer vom Nutzer gestarteten Aufnahme auf das Mikrofon zu. Die Aufnahme wird in Abschnitte
-zerlegt, die bis zur erfolgreichen Umwandlung in Text im Speicherbereich der App auf dem iPhone zwischengespeichert
-werden. Nach der Umwandlung werden sie gelöscht. Abschnitte, deren Umwandlung nicht abgeschlossen werden konnte (z. B.
-nach einem Absturz), bleiben gespeichert, bis der Nutzer sie erneut umwandeln lässt oder verwirft.
+Die App greift nur während einer vom Nutzer gestarteten Aufnahme auf das Mikrofon zu. Bei fortlaufender Erkennung wird
+das Audio direkt während der Aufnahme in Text umgewandelt und nicht gespeichert. Ist die fortlaufende Erkennung
+abgeschaltet, wird die Aufnahme bis zur Umwandlung in Text im Speicherbereich der App auf dem iPhone zwischengespeichert
+und danach gelöscht. Aufnahmen, deren Umwandlung nicht abgeschlossen werden konnte (z. B. nach einem Absturz), bleiben
+gespeichert, bis der Nutzer sie erneut umwandeln lässt oder verwirft.
 
 ## 4. Spracherkennung auf dem Gerät
 
-**Apple-Spracherkennung:** Die App nutzt die in iOS eingebaute Spracherkennung von Apple (SpeechAnalyzer), die
-vollständig auf dem Gerät arbeitet. Das dafür nötige Sprachmodell lädt iOS bei Bedarf selbst von Apple herunter; diesen
-Vorgang verwaltet Apple in eigener Verantwortung.
-
-**Whisper:** Alternativ kann der Nutzer das Spracherkennungsmodell Whisper verwenden. Es wird mit der quelloffenen
-Programmbibliothek WhisperKit (Argmax, Inc.) vollständig auf dem Gerät ausgeführt. WhisperKit überträgt keine Audio-,
-Text- oder Nutzungsdaten.
+Die App nutzt ausschließlich die in iOS eingebaute Spracherkennung von Apple (SpeechAnalyzer), die vollständig auf dem
+Gerät arbeitet. Das dafür nötige Sprachmodell lädt iOS bei Bedarf selbst von Apple herunter; diesen Vorgang verwaltet
+Apple in eigener Verantwortung.
 
 **Fachbegriffe und Diktierbefehle**, die der Nutzer in den Einstellungen hinterlegt, werden nur auf dem Gerät für die
 Erkennung verwendet.
 
 ## 5. Funktionen, bei denen Daten das Gerät verlassen
-
-**Download des Whisper-Modells:** Wählt der Nutzer Whisper, lädt die App einmalig das Modell (ca. 630 MB) und die
-zugehörigen Textbausteine von der Plattform Hugging Face herunter (Hugging Face, Inc., 20 Jay Street, Suite 620,
-Brooklyn, New York 11201, USA). Dabei erhält Hugging Face technisch notwendige Verbindungsdaten wie die IP-Adresse,
-Zeitpunkt und die angefragten Dateien. Es werden keine Aufnahmen, Texte oder sonstigen Inhalte übertragen. Hugging Face
-verarbeitet diese Verbindungsdaten in eigener Verantwortung, auch in den USA; es gilt deren Datenschutzerklärung
-(https://huggingface.co/privacy). Wer dies nicht möchte, verwendet die Apple-Spracherkennung.
 
 **E-Mail-Versand:** Der Text wird an das E-Mail-Programm des Geräts übergeben. Empfänger, Betreff und Inhalt legt der
 Nutzer fest; versendet wird über das E-Mail-Konto des Nutzers. Der Anbieter erhält davon keine Kenntnis.
