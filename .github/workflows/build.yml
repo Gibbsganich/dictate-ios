@@ -46,13 +46,13 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Dictate.app Payload/
-          zip -qry Diktat.ipa Payload
+          zip -qry Dictate.ipa Payload
 
       - name: IPA bereitstellen
         uses: actions/upload-artifact@v7
         with:
-          name: Diktat-ipa
-          path: Diktat.ipa
+          name: Dictate-ipa
+          path: Dictate.ipa
           retention-days: 30
 
       - name: Protokoll bereitstellen

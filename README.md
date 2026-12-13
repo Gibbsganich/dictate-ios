@@ -1,4 +1,4 @@
-# Diktat – iPhone-App
+# Dictate – Diktier-App für das iPhone
 
 Diktier-App mit Spracherkennung **direkt auf dem iPhone**: Apple-Spracherkennung (SpeechAnalyzer) oder
 Whisper Large v3 Turbo (WhisperKit). Der Text kann bearbeitet, per E-Mail versendet, in eine Nextcloud
@@ -25,10 +25,10 @@ bis er erfolgreich in Text umgewandelt wurde.
 ## App bauen
 
 Bei jeder Änderung auf `main` baut GitHub Actions die App automatisch auf einem Mac in der Cloud
-(Workflow „App bauen“). Ergebnis ist eine unsignierte Datei `Diktat.ipa`.
+(Workflow „App bauen“). Ergebnis ist eine unsignierte Datei `Dictate.ipa`.
 
 **Herunterladen:** Repository → **Actions** → oberster grüner Lauf „App bauen“ → unten unter
-**Artifacts** auf **Diktat-ipa** klicken. Es wird eine ZIP-Datei geladen, darin liegt `Diktat.ipa`.
+**Artifacts** auf **Dictate-ipa** klicken. Es wird eine ZIP-Datei geladen, darin liegt `Dictate.ipa`.
 
 ## Installation mit Sideloadly (kostenlose Apple-ID)
 
@@ -40,7 +40,7 @@ Einmalig auf dem Windows-PC:
 Installation:
 
 1. iPhone per USB anschließen und am iPhone „Diesem Computer vertrauen“ bestätigen.
-2. Sideloadly starten, `Diktat.ipa` in das Fenster ziehen.
+2. Sideloadly starten, `Dictate.ipa` in das Fenster ziehen.
 3. Apple-ID eintragen und **Start** klicken, dann das Passwort eingeben.
 4. Auf dem iPhone: **Einstellungen → Allgemein → VPN und Geräteverwaltung** → Apple-ID antippen → **Vertrauen**.
 5. Falls verlangt: **Einstellungen → Datenschutz & Sicherheit → Entwicklermodus** einschalten und das iPhone neu starten.
@@ -64,3 +64,37 @@ Für den dauerhaften Einsatz in der Kanzlei: Apple Developer Program (99 €/Jah
 - `project.yml` – Projektbeschreibung für XcodeGen (das Xcode-Projekt wird beim Bauen erzeugt)
 - `Sources/` – Swift-Quellcode (SwiftUI)
 - `.github/workflows/build.yml` – automatischer Build
+
+## Verteilung über TestFlight
+
+Der Workflow **„TestFlight hochladen“** wird nur von Hand gestartet (Actions → TestFlight hochladen → Run workflow).
+Er baut die App, signiert sie über den App-Store-Connect-API-Schlüssel und lädt sie zu App Store Connect hoch.
+Die Build-Nummer ist die Laufnummer des Workflows.
+
+Benötigte Secrets (Settings → Secrets and variables → Actions):
+`APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (Inhalt der .p8-Datei).
+
+Bundle-ID in App Store Connect: `com.gibbsganich.dictate`, Name auf dem Home-Bildschirm: „Dictate“.
+
+Datenschutzerklärung: [DATENSCHUTZ.md](DATENSCHUTZ.md) – als Adresse in App Store Connect eintragen:
+https://github.com/Gibbsganich/dictate-ios/blob/main/DATENSCHUTZ.md
+
+TestFlight-Builds laufen nach 90 Tagen ab: spätestens alle zwei bis drei Monate den Workflow erneut starten.
+
+## Versionen
+
+Die Versionsnummer steht in `project.yml` (`MARKETING_VERSION`) und wird bei jeder Änderung hochgezählt:
+neue Funktionen erhöhen die mittlere Stelle (1.1.0 → 1.2.0), kleine Korrekturen die letzte (1.2.0 → 1.2.1).
+Anzeige in der App: Einstellungen → Version.
+
+| Version | Änderungen |
+|---|---|
+| 1.5.0 | TestFlight-Verteilung, Datenschutz-Manifest und Datenschutzerklärung; App-Name „Dictate“ |
+| 1.4.1 | E-Mail-Betreff: Akte vor „Diktat“ |
+| 1.4.0 | Aktenauswahl wie in der Notizen-App, Akte im Dateinamen |
+| 1.3.1 | Papierkorb setzt Aufnahmedauer und Status zurück |
+| 1.3.0 | Buchstabiermodus, Leerzeichen/Leertaste, Schrägstrich, Bindestrich |
+| 1.2.0 | Apple-Live-Erkennung, Schalter für fortlaufende Erkennung, Fachbegriffe |
+| 1.1.0 | Fortlaufende Erkennung nach Sprechpausen, neuer Aufnahmebereich, Aufzählungen |
+| 1.0.x | erster Stand (Aufnahme, Apple-Erkennung und Whisper, E-Mail, Nextcloud, Teilen) |
+
