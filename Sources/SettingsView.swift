@@ -124,15 +124,24 @@ struct SettingsView: View {
     @ViewBuilder
     private var CloudFooter: some View {
         if Prefs.NextcloudMode == .Share {
-            Text("Ordner in Nextcloud per Link freigeben mit der Berechtigung „Dateiablage (nur Hochladen)“.")
+            Text("Ordner in der Cloud per Link freigeben mit der Berechtigung „Dateiablage (nur Hochladen)“.")
         } else {
-            let Copied = LinkCopied ? " (kopiert)" : ""
-            Text(LocalizedStringKey("Vollständige WebDAV-Adresse des Zielordners, z. B. [\(Self.ExampleLink)](\(Self.ExampleLink))\(Copied). App-Passwort unter Nextcloud so erzeugen: Persönliche Einstellungen → Sicherheit."))
+            Text(CloudHint)
                 .environment(\.openURL, OpenURLAction { Url in
                     UIPasteboard.general.string = Url.absoluteString
                     LinkCopied = true
                     return .handled
                 })
         }
+    }
+
+    /// Hinweistext mit dem Beispiel-Link (nur einmal, als antippbarer Link).
+    private var CloudHint: AttributedString {
+        var Hint = AttributedString("Vollständige WebDAV-Adresse des Zielordners, z. B. ")
+        var Link = AttributedString(Self.ExampleLink)
+        Link.link = URL(string: Self.ExampleLink)
+        Hint += Link
+        Hint += AttributedString((LinkCopied ? " (kopiert)" : "") + ". App-Passwort unter Nextcloud so erzeugen: Persönliche Einstellungen → Sicherheit.")
+        return Hint
     }
 }

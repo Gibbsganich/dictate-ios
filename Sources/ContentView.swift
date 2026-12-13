@@ -111,7 +111,7 @@ struct ContentView: View {
             ActionButton(Symbol: Prefs.CurrentCaseFile == nil ? "folder" : "folder.fill", Label: "Akte auswählen",
                          Action: { ShowCaseFiles = true })
             ActionButton(Symbol: "envelope", Label: "E-Mail senden", Action: SendEmail)
-            ActionButton(Symbol: "icloud.and.arrow.up", Label: "In Nextcloud speichern", Action: UploadToNextcloud)
+            ActionButton(Symbol: "icloud.and.arrow.up", Label: "In der Cloud speichern", Action: UploadToNextcloud)
                 .disabled(IsUploading)
             ActionButton(Symbol: "square.and.arrow.up", Label: "Teilen", Action: ShareText)
             ActionButton(Symbol: "doc.on.doc", Label: "Kopieren", Action: CopyText)
@@ -422,7 +422,7 @@ struct ContentView: View {
         Task {
             do {
                 try await NextcloudUploader.Upload(Text: TranscriptText, FileName: FileName, Prefs: Prefs)
-                StatusText = "In Nextcloud gespeichert: \(FileName)"
+                StatusText = "In der Cloud gespeichert: \(FileName)"
                 if Prefs.ClearAfterUpload { ClearText() }
             } catch {
                 StatusText = "Upload fehlgeschlagen"
