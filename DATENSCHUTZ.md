@@ -1,6 +1,6 @@
 # Datenschutzerklärung für die App „Dictate“
 
-Stand: 13. Dezember 2026
+Stand: 20. Dezember 2026
 
 ## 1. Verantwortlicher
 
@@ -30,6 +30,11 @@ das Audio direkt während der Aufnahme in Text umgewandelt und nicht gespeichert
 abgeschaltet, wird die Aufnahme bis zur Umwandlung in Text im Speicherbereich der App auf dem iPhone zwischengespeichert
 und danach gelöscht. Aufnahmen, deren Umwandlung nicht abgeschlossen werden konnte (z. B. nach einem Absturz), bleiben
 gespeichert, bis der Nutzer sie erneut umwandeln lässt oder verwirft.
+
+**Übergebene Dateien:** Dateien, die der Nutzer an die App übergibt (Audio, Video, Bilder, PDF – über das Teilen-Menü
+oder die Dateiauswahl), werden nur für die Umwandlung in Text vorübergehend in den Speicherbereich der App kopiert und
+danach gelöscht. Die Umwandlung erfolgt vollständig auf dem Gerät (Spracherkennung bzw. Texterkennung von Apple).
+Auf die Fotomediathek greift die App nur über die Auswahl von iOS zu, und nur auf die vom Nutzer gewählten Fotos/Videos.
 
 ## 4. Spracherkennung auf dem Gerät
 

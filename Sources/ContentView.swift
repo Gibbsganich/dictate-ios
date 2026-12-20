@@ -1,6 +1,8 @@
 import MessageUI
+import PhotosUI
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Hauptansicht: oben die Symbolleiste, in der Mitte der Text, unten der Aufnahmebereich.
 struct ContentView: View {
@@ -30,6 +32,16 @@ struct ContentView: View {
     @State private var PendingUrls: [URL] = []
     @State private var ShowPendingAlert = false
     @State private var ErrorMessage: String?
+
+    // Datei transkribieren (über „Teilen“ oder das Menü in der Symbolleiste)
+    @State private var IsImporting = false
+    @State private var ImportProgress: Double?
+    @State private var ImportStage = ""
+    @State private var PendingImport: URL?
+    @State private var ShowReplaceConfirm = false
+    @State private var ShowFileImporter = false
+    @State private var ShowPhotoPicker = false
+    @State private var PickedPhoto: PhotosPickerItem?
 
     var body: some View {
         NavigationStack {
@@ -72,6 +84,33 @@ struct ContentView: View {
             ActivityView(Items: [Url])
                 .presentationDetents([.medium, .large])
         }
+        .confirmationDialog("Vorhandenen Text ersetzen?", isPresented: $ShowReplaceConfirm, titleVisibility: .visible) {
+            Button("Text ersetzen", role: .destructive) {
+                if let Url = PendingImport { StartImport(Url, ReplacingText: true) }
+                PendingImport = nil
+            }
+            Button("Abbrechen", role: .cancel) {
+                if let Url = PendingImport { IncomingFiles.Remove(Url) }
+                PendingImport = nil
+            }
+        } message: {
+            Text("Der bisherige Text wird durch den Text aus der Datei ersetzt.")
+        }
+        .fileImporter(isPresented: $ShowFileImporter, allowedContentTypes: [.audio, .audiovisualContent, .movie, .image, .pdf]) { Result in
+            switch Result {
+            case .success(let Url): HandleIncoming(Url)
+            case .failure(let Failure): ErrorMessage = Failure.localizedDescription
+            }
+        }
+        .photosPicker(isPresented: $ShowPhotoPicker, selection: $PickedPhoto, matching: .any(of: [.images, .videos]))
+        .onChange(of: PickedPhoto) { _, Item in
+            guard let Item else { return }
+            PickedPhoto = nil
+            Task { await LoadPickedPhoto(Item) }
+        }
+        .onOpenURL { Url in
+            HandleIncoming(Url)
+        }
         .confirmationDialog("Den gesamten Text löschen?", isPresented: $ShowClearConfirm, titleVisibility: .visible) {
             Button("Text löschen", role: .destructive) { ClearAll() }
         }
@@ -110,6 +149,7 @@ struct ContentView: View {
         HStack(spacing: 0) {
             ActionButton(Symbol: Prefs.CurrentCaseFile == nil ? "folder" : "folder.fill", Label: "Akte auswählen",
                          Action: { ShowCaseFiles = true })
+            ImportMenu
             ActionButton(Symbol: "envelope", Label: "E-Mail senden", Action: SendEmail)
             ActionButton(Symbol: "icloud.and.arrow.up", Label: "In der Cloud speichern", Action: UploadToNextcloud)
                 .disabled(IsUploading)
@@ -121,6 +161,21 @@ struct ContentView: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 4)
         .background(Color(.secondarySystemBackground))
+    }
+
+    /// Menü „Datei transkribieren“: Datei aus „Dateien“ oder Foto/Video aus der Mediathek.
+    private var ImportMenu: some View {
+        Menu {
+            Button("Datei auswählen", systemImage: "doc") { ShowFileImporter = true }
+            Button("Foto oder Video", systemImage: "photo.on.rectangle") { ShowPhotoPicker = true }
+        } label: {
+            Image(systemName: "doc.text.viewfinder")
+                .font(.title3)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .disabled(IsImporting || Recorder.IsRecording)
+        .accessibilityLabel("Datei transkribieren")
     }
 
     /// Anzeige der gewählten Akte unter der Symbolleiste; Tippen öffnet die Aktenauswahl.
@@ -169,6 +224,8 @@ struct ContentView: View {
     private var RecorderPanel: some View {
         VStack(spacing: 0) {
             RecordButton(IsRecording: Recorder.IsRecording, Action: ToggleRecording)
+                .disabled(IsImporting)
+                .opacity(IsImporting ? 0.4 : 1)
                 .padding(.top, 14)
 
             Text(Formatting.Clock(Recorder.Elapsed))
@@ -176,9 +233,15 @@ struct ContentView: View {
                 .monospacedDigit()
                 .padding(.top, 14)
 
-            LevelMeter(Level: Recorder.Level)
-                .frame(width: 180, height: 5)
-                .padding(.top, 12)
+            if IsImporting {
+                ProgressView(value: ImportProgress ?? 0)
+                    .frame(width: 180, height: 5)
+                    .padding(.top, 12)
+            } else {
+                LevelMeter(Level: Recorder.Level)
+                    .frame(width: 180, height: 5)
+                    .padding(.top, 12)
+            }
 
             Text(PanelStatus)
                 .font(.footnote)
@@ -195,6 +258,12 @@ struct ContentView: View {
     }
 
     private var PanelStatus: String {
+        if IsImporting {
+            if let ImportProgress, ImportProgress > 0 {
+                return "\(ImportStage) \(Int(ImportProgress * 100)) %"
+            }
+            return ImportStage
+        }
         if SpellingActive {
             return "Buchstabiermodus aktiv – „Ende Buchstabieren“ beendet ihn"
         }
@@ -328,6 +397,113 @@ struct ContentView: View {
         IsProcessing = false
     }
 
+    // MARK: Datei transkribieren
+
+    /// Datei wurde über „Teilen“ / „Öffnen in“ oder über das Menü übergeben.
+    private func HandleIncoming(_ Source: URL) {
+        guard !IsImporting else {
+            ErrorMessage = "Es wird gerade schon eine Datei umgewandelt. Bitte warten, bis sie fertig ist."
+            return
+        }
+        guard !Recorder.IsRecording else {
+            ErrorMessage = "Bitte zuerst die laufende Aufnahme beenden und die Datei dann erneut übergeben."
+            return
+        }
+        let Url: URL
+        do {
+            Url = try IncomingFiles.CopyToTemp(Source)
+        } catch {
+            ErrorMessage = "Die Datei konnte nicht übernommen werden: \(error.localizedDescription)"
+            return
+        }
+        guard FileKind.Detect(Url) != nil else {
+            IncomingFiles.Remove(Url)
+            ErrorMessage = "Dieses Dateiformat wird nicht unterstützt. Möglich sind Audio, Video, Bilder und PDF."
+            return
+        }
+        if TranscriptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            StartImport(Url, ReplacingText: false)
+        } else {
+            PendingImport = Url
+            ShowReplaceConfirm = true
+        }
+    }
+
+    /// Foto oder Video aus der Mediathek übernehmen.
+    private func LoadPickedPhoto(_ Item: PhotosPickerItem) async {
+        do {
+            let Url: URL
+            if Item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }) {
+                guard let Movie = try await Item.loadTransferable(type: PickedMovie.self) else {
+                    throw AppError.Message("Das Video konnte nicht geladen werden.")
+                }
+                Url = Movie.Url
+            } else {
+                guard let Data = try await Item.loadTransferable(type: Data.self) else {
+                    throw AppError.Message("Das Foto konnte nicht geladen werden.")
+                }
+                let Extension = Item.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
+                Url = try IncomingFiles.Save(Data, Extension: Extension)
+            }
+            HandleIncoming(Url)
+            IncomingFiles.Remove(Url)
+        } catch {
+            ErrorMessage = error.localizedDescription
+        }
+    }
+
+    /// Erkennung starten. Das Ergebnis ersetzt den bisherigen Text.
+    private func StartImport(_ Url: URL, ReplacingText: Bool) {
+        IsImporting = true
+        ImportProgress = nil
+        ImportStage = "Datei wird gelesen …"
+        EditorFocused = false
+        UIApplication.shared.isIdleTimerDisabled = true
+        // Etwas Zusatzzeit, falls die App während der Erkennung kurz in den Hintergrund geht
+        let BackgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Transkription")
+        let FileName = Url.lastPathComponent
+        let StartTime = Date()
+
+        Task {
+            defer {
+                IncomingFiles.Remove(Url)
+                IsImporting = false
+                ImportProgress = nil
+                UIApplication.shared.isIdleTimerDisabled = false
+                UIApplication.shared.endBackgroundTask(BackgroundTask)
+            }
+            do {
+                let Result = try await FileTranscriber.Transcribe(
+                    Url: Url,
+                    LanguageCode: Prefs.LanguageCode,
+                    Vocabulary: AppSettings.VocabularyTerms(Prefs.Vocabulary),
+                    OnStage: { Stage in Task { @MainActor in ImportStage = Stage } },
+                    OnProgress: { Value in Task { @MainActor in ImportProgress = Value } }
+                )
+                var NewText = Result.Text
+                if Result.Kind.IsSpeech {
+                    // Diktierbefehle („neuer Absatz“ usw.) wie beim Diktat anwenden
+                    Transcription.LastRawText = Result.Text
+                    SpellingActive = false
+                    NewText = TextReplacer.ApplyEnumerations(PrepareText(Result.Text).Text, AtLineStart: true)
+                    SpellingActive = false
+                }
+                if ReplacingText {
+                    // Wie beim Papierkorb: das bisherige Diktat ist abgeschlossen, auch die Akte wird zurückgesetzt
+                    Prefs.CurrentCaseFile = nil
+                }
+                TranscriptText = NewText
+                CursorOffset = nil
+                Selection = nil
+                Recorder.ResetElapsed()
+                StatusText = String(format: "Fertig – „%@“ erkannt in %.0f s", FileName, Date().timeIntervalSince(StartTime))
+            } catch {
+                StatusText = "Datei konnte nicht umgewandelt werden"
+                ErrorMessage = error.localizedDescription
+            }
+        }
+    }
+
     // MARK: Text einfügen (an der Cursorposition oder am Ende)
 
     private func RememberCursor(_ Value: TextSelection?) {
@@ -454,6 +630,20 @@ struct ContentView: View {
 
 extension URL: @retroactive Identifiable {
     public var id: String { absoluteString }
+}
+
+/// Video aus der Mediathek als Datei übernehmen (statt es komplett in den Arbeitsspeicher zu laden).
+struct PickedMovie: Transferable {
+    let Url: URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { Movie in
+            SentTransferredFile(Movie.Url)
+        } importing: { Received in
+            let Url = try IncomingFiles.CopyToTemp(Received.file)
+            return PickedMovie(Url: Url)
+        }
+    }
 }
 
 private struct ActionButton: View {

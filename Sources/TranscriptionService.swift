@@ -63,7 +63,11 @@ enum AppleSpeech {
         try? await Analyzer.setContext(Context)
     }
 
-    static func Transcribe(Url: URL, LanguageCode: String, Vocabulary: [String]) async throws -> String {
+    /// Duration und OnProgress: für die Fortschrittsanzeige bei langen Dateien (0…1).
+    static func Transcribe(
+        Url: URL, LanguageCode: String, Vocabulary: [String],
+        Duration: Double = 0, OnProgress: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> String {
         let SupportedLocale = try await ResolveLocale(LanguageCode)
         let Module = SpeechTranscriber(locale: SupportedLocale, preset: .transcription)
         try await EnsureAssets(Module)
@@ -76,6 +80,9 @@ enum AppleSpeech {
             var Parts: [String] = []
             for try await Segment in Module.results {
                 Parts.append(String(Segment.text.characters))
+                if let OnProgress, Duration > 0 {
+                    OnProgress(min(1, Segment.range.end.seconds / Duration))
+                }
             }
             return Parts.joined(separator: " ")
         }

@@ -5,7 +5,7 @@ hochgeladen oder geteilt werden.
 
 ## Aufbau der Oberfläche
 
-- **Oben:** Symbolleiste – E-Mail, Nextcloud, Teilen, Kopieren, Löschen, Einstellungen
+- **Oben:** Symbolleiste – Akte, Datei transkribieren, E-Mail, Nextcloud, Teilen, Kopieren, Löschen, Einstellungen
 - **Mitte:** Textfeld; neuer Text wird an der Cursorposition eingefügt
 - **Unten:** Aufnahmeknopf, Aufnahmedauer, Pegelanzeige, Status
 
@@ -17,6 +17,13 @@ Für Aktenzeichen und Namen: „Buchstabieren“ … „Ende Buchstabieren“. D
 zusammengesetzt; Zahlwörter werden zu Ziffern, die Buchstabiertafel (Anton, Berta … und DIN 5009: Aachen, Berlin …)
 zu Buchstaben, „klein“ schreibt den nächsten Buchstaben klein. Beispiel: „Buchstabieren vier Leerzeichen Konrad
 Leerzeichen eins zwei drei vier Schrägstrich zwei fünf Ende Buchstabieren“ → „4 K 1234/25“.
+
+**Dateien transkribieren:** In einer anderen App (Dateien, Sprachmemos, Mail, WhatsApp …) eine Datei teilen und
+„Dictate“ wählen – oder in Dictate oben auf das Symbol mit dem Dokument tippen („Datei auswählen“ bzw. „Foto oder Video“).
+Audio und Video werden mit der Spracherkennung umgewandelt (Diktierbefehle gelten wie beim Diktat), Bilder und PDFs
+mit der Texterkennung (gescannte PDF-Seiten werden automatisch erkannt). Der erkannte Text **ersetzt** den bisherigen
+Text; ist schon Text vorhanden, fragt die App vorher nach. Alles läuft auf dem iPhone, ohne Internet. Lange Aufnahmen
+brauchen einige Minuten – die App dabei geöffnet lassen.
 
 Die Aufnahme läuft auch bei gesperrtem Bildschirm weiter. Bei abgeschalteter fortlaufender Erkennung bleibt die Aufnahme gespeichert,
 bis sie erfolgreich in Text umgewandelt wurde.
@@ -86,6 +93,7 @@ Anzeige in der App: Einstellungen → Version.
 
 | Version | Änderungen |
 |---|---|
+| 1.8.0 | Dateien transkribieren: Audio, Video, Bilder und PDF über „Teilen“ oder das neue Menü in der Symbolleiste; ersetzt den bisherigen Text (mit Rückfrage) |
 | 1.7.0 | Gemeinsame, persönliche Aktenliste über iCloud (mit MeetingNote und künftigen Apps) |
 | 1.6.2 | Gebaut mit Xcode 27 / iOS-27-SDK (GitHub-Runner „xcode-27“) |
 | 1.6.1 | Einstellungen: Beispiel-Link unter „Cloud“ nicht mehr doppelt; „In der Cloud gespeichert“ statt „Nextcloud“ |
