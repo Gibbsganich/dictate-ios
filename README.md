@@ -86,6 +86,7 @@ Anzeige in der App: Einstellungen → Version.
 
 | Version | Änderungen |
 |---|---|
+| 1.7.0 | Gemeinsame, persönliche Aktenliste über iCloud (mit MeetingNote und künftigen Apps) |
 | 1.6.2 | Gebaut mit Xcode 27 / iOS-27-SDK (GitHub-Runner „xcode-27“) |
 | 1.6.1 | Einstellungen: Beispiel-Link unter „Cloud“ nicht mehr doppelt; „In der Cloud gespeichert“ statt „Nextcloud“ |
 | 1.6.0 | Whisper entfernt – nur noch Apple-Spracherkennung; Einstellungen: „Zusatzvokabular“, Abschnitt „Cloud“ mit kopierbarem Beispiel-Link, Copyright |
@@ -98,3 +99,10 @@ Anzeige in der App: Einstellungen → Version.
 | 1.1.0 | Fortlaufende Erkennung nach Sprechpausen, neuer Aufnahmebereich, Aufzählungen |
 | 1.0.x | erster Stand (Aufnahme, Apple-Erkennung und Whisper, E-Mail, Nextcloud, Teilen) |
 
+## Gemeinsame Aktenliste (iCloud)
+
+Die zuletzt verwendeten Akten werden über iCloud mit den anderen eigenen Apps (MeetingNote, Dictate) und allen Geräten
+mit derselben Apple-ID abgeglichen. Technik: iCloud-Schlüssel-Wert-Speicher mit der gemeinsamen Kennung
+`<Team-ID>.com.gibbsganich.dictate` (Datei `App.entitlements`, Code in `Sources/CaseFileCloud.swift` – in allen Apps identisch).
+Funktioniert nur in Builds über TestFlight/App Store; in per Sideloadly installierten Builds bleibt die Liste lokal.
+Voraussetzung: Bei jeder App-ID ist unter developer.apple.com → Identifiers die Funktion **iCloud** aktiviert.
