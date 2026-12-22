@@ -1,6 +1,6 @@
 # Datenschutzerklärung für die App „Dictate“
 
-Stand: 20. Dezember 2026
+Stand: 22. Dezember 2026
 
 ## 1. Verantwortlicher
 
@@ -23,7 +23,7 @@ Die App ist so gebaut, dass der Anbieter **keine personenbezogenen Daten** der N
 Daten verlassen das Gerät nur, wenn der Nutzer dies selbst auslöst (E-Mail, Nextcloud-Upload, Teilen), und gehen dann
 ausschließlich an die in Abschnitt 5 genannten Empfänger.
 
-## 3. Mikrofon und Sprachaufnahmen
+## 3. Mikrofon, Sprachaufnahmen, Dateien und Kamera
 
 Die App greift nur während einer vom Nutzer gestarteten Aufnahme auf das Mikrofon zu. Bei fortlaufender Erkennung wird
 das Audio direkt während der Aufnahme in Text umgewandelt und nicht gespeichert. Ist die fortlaufende Erkennung
@@ -35,6 +35,10 @@ gespeichert, bis der Nutzer sie erneut umwandeln lässt oder verwirft.
 oder die Dateiauswahl), werden nur für die Umwandlung in Text vorübergehend in den Speicherbereich der App kopiert und
 danach gelöscht. Die Umwandlung erfolgt vollständig auf dem Gerät (Spracherkennung bzw. Texterkennung von Apple).
 Auf die Fotomediathek greift die App nur über die Auswahl von iOS zu, und nur auf die vom Nutzer gewählten Fotos/Videos.
+
+**Kamera:** Auf die Kamera greift die App nur zu, wenn der Nutzer „Kamera verwenden“ wählt. Das aufgenommene Foto wird
+ausschließlich auf dem Gerät für die Texterkennung verwendet und danach gelöscht. Es wird nicht in der Fotomediathek
+gespeichert.
 
 ## 4. Spracherkennung auf dem Gerät
 

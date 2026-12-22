@@ -1,3 +1,4 @@
+import AVFoundation
 import MessageUI
 import PhotosUI
 import SwiftUI
@@ -42,6 +43,8 @@ struct ContentView: View {
     @State private var ShowFileImporter = false
     @State private var ShowPhotoPicker = false
     @State private var PickedPhoto: PhotosPickerItem?
+    @State private var ShowCamera = false
+    @State private var CapturedPhoto: UIImage?
 
     var body: some View {
         NavigationStack {
@@ -86,7 +89,11 @@ struct ContentView: View {
         }
         .confirmationDialog("Vorhandenen Text ersetzen?", isPresented: $ShowReplaceConfirm, titleVisibility: .visible) {
             Button("Text ersetzen", role: .destructive) {
-                if let Url = PendingImport { StartImport(Url, ReplacingText: true) }
+                if let Url = PendingImport { StartImport(Url, Mode: .Replace) }
+                PendingImport = nil
+            }
+            Button("Text anfügen") {
+                if let Url = PendingImport { StartImport(Url, Mode: .Append) }
                 PendingImport = nil
             }
             Button("Abbrechen", role: .cancel) {
@@ -94,7 +101,7 @@ struct ContentView: View {
                 PendingImport = nil
             }
         } message: {
-            Text("Der bisherige Text wird durch den Text aus der Datei ersetzt.")
+            Text("„Text ersetzen“ löscht den bisherigen Text. „Text anfügen“ setzt den erkannten Text darunter.")
         }
         .fileImporter(isPresented: $ShowFileImporter, allowedContentTypes: [.audio, .audiovisualContent, .movie, .image, .pdf]) { Result in
             switch Result {
@@ -107,6 +114,13 @@ struct ContentView: View {
             guard let Item else { return }
             PickedPhoto = nil
             Task { await LoadPickedPhoto(Item) }
+        }
+        .fullScreenCover(isPresented: $ShowCamera, onDismiss: ImportCapturedPhoto) {
+            CameraView { Photo in
+                CapturedPhoto = Photo
+                ShowCamera = false
+            }
+            .ignoresSafeArea()
         }
         .onOpenURL { Url in
             HandleIncoming(Url)
@@ -163,11 +177,12 @@ struct ContentView: View {
         .background(Color(.secondarySystemBackground))
     }
 
-    /// Menü „Datei transkribieren“: Datei aus „Dateien“ oder Foto/Video aus der Mediathek.
+    /// Menü „Datei transkribieren“: Datei aus „Dateien“, Foto/Video aus der Mediathek oder neues Foto mit der Kamera.
     private var ImportMenu: some View {
         Menu {
             Button("Datei auswählen", systemImage: "doc") { ShowFileImporter = true }
             Button("Foto oder Video", systemImage: "photo.on.rectangle") { ShowPhotoPicker = true }
+            Button("Kamera verwenden", systemImage: "camera") { Task { await OpenCamera() } }
         } label: {
             Image(systemName: "doc.text.viewfinder")
                 .font(.title3)
@@ -422,7 +437,7 @@ struct ContentView: View {
             return
         }
         if TranscriptText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            StartImport(Url, ReplacingText: false)
+            StartImport(Url, Mode: .Insert)
         } else {
             PendingImport = Url
             ShowReplaceConfirm = true
@@ -452,8 +467,47 @@ struct ContentView: View {
         }
     }
 
-    /// Erkennung starten. Das Ergebnis ersetzt den bisherigen Text.
-    private func StartImport(_ Url: URL, ReplacingText: Bool) {
+    /// Kamera öffnen; vorher die Berechtigung prüfen (sonst bliebe das Kamerabild schwarz).
+    private func OpenCamera() async {
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+            ErrorMessage = "Auf diesem Gerät ist keine Kamera verfügbar."
+            return
+        }
+        guard await AVCaptureDevice.requestAccess(for: .video) else {
+            ErrorMessage = "Kein Zugriff auf die Kamera. Bitte in den iOS-Einstellungen unter Apps → Dictate → Kamera erlauben."
+            return
+        }
+        EditorFocused = false
+        CapturedPhoto = nil
+        ShowCamera = true
+    }
+
+    /// Aufgenommenes Foto zur Texterkennung geben. Läuft erst, wenn die Kamera geschlossen ist,
+    /// damit die Rückfrage „Text ersetzen / anfügen“ erscheinen kann.
+    private func ImportCapturedPhoto() {
+        guard let Photo = CapturedPhoto else { return }
+        CapturedPhoto = nil
+        do {
+            guard let Data = Photo.jpegData(compressionQuality: 0.9) else {
+                throw AppError.Message("Das Foto konnte nicht übernommen werden.")
+            }
+            let Url = try IncomingFiles.Save(Data, Extension: "jpg")
+            HandleIncoming(Url)
+            IncomingFiles.Remove(Url)
+        } catch {
+            ErrorMessage = error.localizedDescription
+        }
+    }
+
+    /// Was mit dem bisherigen Text geschieht, wenn der erkannte Text eingesetzt wird.
+    private enum ImportMode {
+        case Insert     // es war kein Text vorhanden
+        case Replace
+        case Append
+    }
+
+    /// Erkennung starten und das Ergebnis je nach Mode einsetzen.
+    private func StartImport(_ Url: URL, Mode: ImportMode) {
         IsImporting = true
         ImportProgress = nil
         ImportStage = "Datei wird gelesen …"
@@ -488,14 +542,20 @@ struct ContentView: View {
                     NewText = TextReplacer.ApplyEnumerations(PrepareText(Result.Text).Text, AtLineStart: true)
                     SpellingActive = false
                 }
-                if ReplacingText {
+                if Mode == .Replace {
                     // Wie beim Papierkorb: das bisherige Diktat ist abgeschlossen, auch die Akte wird zurückgesetzt
                     Prefs.CurrentCaseFile = nil
                 }
-                TranscriptText = NewText
+                if Mode == .Append {
+                    // Bisheriger Text und Akte bleiben, der neue Text folgt nach einer Leerzeile
+                    let Existing = TranscriptText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    TranscriptText = Existing.isEmpty ? NewText : Existing + "\n\n" + NewText
+                } else {
+                    TranscriptText = NewText
+                    Recorder.ResetElapsed()
+                }
                 CursorOffset = nil
                 Selection = nil
-                Recorder.ResetElapsed()
                 StatusText = String(format: "Fertig – „%@“ erkannt in %.0f s", FileName, Date().timeIntervalSince(StartTime))
             } catch {
                 StatusText = "Datei konnte nicht umgewandelt werden"
@@ -732,6 +792,39 @@ struct MailComposeView: UIViewControllerRepresentable {
 
         func mailComposeController(_ controller: MFMailComposeViewController, didFinishWith result: MFMailComposeResult, error: Error?) {
             OnFinish()
+        }
+    }
+}
+
+/// Kamera von iOS für ein einzelnes Foto. OnFinish liefert das Foto oder nil bei „Abbrechen“.
+struct CameraView: UIViewControllerRepresentable {
+    let OnFinish: (UIImage?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(OnFinish: OnFinish) }
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let Controller = UIImagePickerController()
+        Controller.sourceType = .camera
+        Controller.delegate = context.coordinator
+        return Controller
+    }
+
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) { }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let OnFinish: (UIImage?) -> Void
+
+        init(OnFinish: @escaping (UIImage?) -> Void) {
+            self.OnFinish = OnFinish
+        }
+
+        func imagePickerController(_ picker: UIImagePickerController,
+                                   didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            OnFinish(info[.originalImage] as? UIImage)
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            OnFinish(nil)
         }
     }
 }

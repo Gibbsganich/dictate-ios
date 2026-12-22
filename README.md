@@ -19,10 +19,10 @@ zu Buchstaben, „klein“ schreibt den nächsten Buchstaben klein. Beispiel: �
 Leerzeichen eins zwei drei vier Schrägstrich zwei fünf Ende Buchstabieren“ → „4 K 1234/25“.
 
 **Dateien transkribieren:** In einer anderen App (Dateien, Sprachmemos, Mail, WhatsApp …) eine Datei teilen und
-„Dictate“ wählen – oder in Dictate oben auf das Symbol mit dem Dokument tippen („Datei auswählen“ bzw. „Foto oder Video“).
+„Dictate“ wählen – oder in Dictate oben auf das Symbol mit dem Dokument tippen („Datei auswählen“, „Foto oder Video“ oder „Kamera verwenden“).
 Audio und Video werden mit der Spracherkennung umgewandelt (Diktierbefehle gelten wie beim Diktat), Bilder und PDFs
-mit der Texterkennung (gescannte PDF-Seiten werden automatisch erkannt). Der erkannte Text **ersetzt** den bisherigen
-Text; ist schon Text vorhanden, fragt die App vorher nach. Alles läuft auf dem iPhone, ohne Internet. Lange Aufnahmen
+mit der Texterkennung (gescannte PDF-Seiten werden automatisch erkannt). Ist schon Text vorhanden,
+fragt die App nach: **Text ersetzen** oder **Text anfügen** (nach einer Leerzeile darunter). Alles läuft auf dem iPhone, ohne Internet. Lange Aufnahmen
 brauchen einige Minuten – die App dabei geöffnet lassen.
 
 Die Aufnahme läuft auch bei gesperrtem Bildschirm weiter. Bei abgeschalteter fortlaufender Erkennung bleibt die Aufnahme gespeichert,
@@ -93,6 +93,7 @@ Anzeige in der App: Einstellungen → Version.
 
 | Version | Änderungen |
 |---|---|
+| 1.9.0 | Text mit der Kamera erfassen („Kamera verwenden“); erkannter Text kann den bisherigen ersetzen oder angefügt werden |
 | 1.8.0 | Dateien transkribieren: Audio, Video, Bilder und PDF über „Teilen“ oder das neue Menü in der Symbolleiste; ersetzt den bisherigen Text (mit Rückfrage) |
 | 1.7.0 | Gemeinsame, persönliche Aktenliste über iCloud (mit MeetingNote und künftigen Apps) |
 | 1.6.2 | Gebaut mit Xcode 27 / iOS-27-SDK (GitHub-Runner „xcode-27“) |

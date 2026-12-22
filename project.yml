@@ -21,7 +21,7 @@ targets:
       base:
         PRODUCT_NAME: Dictate
         PRODUCT_BUNDLE_IDENTIFIER: com.gibbsganich.dictate
-        MARKETING_VERSION: 1.8.0
+        MARKETING_VERSION: 1.9.0
         CURRENT_PROJECT_VERSION: 9
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
@@ -48,6 +48,7 @@ targets:
         UIBackgroundModes:
           - audio
         NSMicrophoneUsageDescription: Das Mikrofon wird für die Aufnahme von Diktaten benötigt.
+        NSCameraUsageDescription: Die Kamera wird verwendet, um Text zu fotografieren und auf dem iPhone zu erkennen.
         NSSpeechRecognitionUsageDescription: Diktate werden auf dem iPhone in Text umgewandelt.
         ITSAppUsesNonExemptEncryption: false
         # Dateitypen, die Dictate über „Teilen“ / „Öffnen in“ annimmt und in Text umwandelt
